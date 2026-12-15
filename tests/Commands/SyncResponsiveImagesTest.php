@@ -234,6 +234,9 @@ it('rejects an unknown engine', function () {
 });
 
 it('refuses the rclone engine for non s3 disk pairs', function () {
+    // Any installed binary satisfies the detection; the pair check rejects next.
+    config()->set('responsive-image-craft.rclone_binary', 'php');
+
     $this->artisan('responsive-image-craft:sync', [
         '--no-interaction' => true,
         '--push' => true,
