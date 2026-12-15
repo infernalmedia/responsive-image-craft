@@ -2,12 +2,33 @@
 
 namespace Infernalmedia\ResponsiveImageCraft\Tests;
 
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Storage;
 use Infernalmedia\ResponsiveImageCraft\ResponsiveImageCraftServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 
 class TestCase extends Orchestra
 {
+    /**
+     * Storage::fake() reuses the same directory for a given disk across
+     * tests, leaking files (generated variants, manifests) between them.
+     * Wipe the testing disks before every test for full isolation.
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $path = storage_path('framework/testing/disks');
+
+        if (is_dir($path)) {
+            (new Filesystem)->deleteDirectory($path);
+        }
+
+        if (is_file($this->manifestPath())) {
+            unlink($this->manifestPath());
+        }
+    }
+
     protected function getPackageProviders($app)
     {
         return [
@@ -44,6 +65,15 @@ class TestCase extends Orchestra
         config()->set('responsive-image-craft.ignored_filenames', ['favicon']);
         config()->set('responsive-image-craft.optimize', false);
         config()->set('responsive-image-craft.quality', []);
+        config()->set('responsive-image-craft.dimensions_manifest', $this->manifestPath());
+    }
+
+    /**
+     * Committed-manifest location used in tests — wiped between tests.
+     */
+    protected function manifestPath(): string
+    {
+        return storage_path('framework/testing/responsive-images-dimensions.json');
     }
 
     /**

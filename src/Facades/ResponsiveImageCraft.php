@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Facade;
 
 /**
  * @method static string getCssVariables(string $file, int $maxWidth, string[] $extensions)
+ * @method static string mediaUrl(string $path)
  *
  * @see \Infernalmedia\ResponsiveImageCraft\ResponsiveImageCraft
  */

@@ -6,6 +6,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Arr;
 use Illuminate\View\Component;
 use Infernalmedia\ResponsiveImageCraft\ImageInfoFromString;
+use Infernalmedia\ResponsiveImageCraft\Support\DimensionsManifest;
 use Infernalmedia\ResponsiveImageCraft\Support\DiskUrlResolver;
 use Infernalmedia\ResponsiveImageCraft\Support\PackageConfig;
 use Infernalmedia\ResponsiveImageCraft\Support\SrcsetGenerator;
@@ -50,7 +51,7 @@ final class ResponsiveImg extends Component
     #[Override]
     public function render(): View
     {
-        return view('responsive-image-craft::components.responsive-img'); // @phpstan-ignore argument.type
+        return view('responsive-image-craft::components.responsive-img');
     }
 
     /**
@@ -204,8 +205,10 @@ final class ResponsiveImg extends Component
     }
 
     /**
-     * Fills width/height from the source image when not provided. Only reads
-     * local disks — on remote disks the attributes stay empty.
+     * Fills width/height when not provided, in resolution order: explicit
+     * attributes, the local source image (local disks only), then the
+     * dimensions manifest written by the generation — which is what covers
+     * remote sources without runtime network calls.
      */
     private function detectDimensions(): void
     {
@@ -213,6 +216,15 @@ final class ResponsiveImg extends Component
             return;
         }
 
+        $this->detectDimensionsFromLocalSource();
+
+        if ($this->width === null || $this->height === null) {
+            $this->detectDimensionsFromManifest();
+        }
+    }
+
+    private function detectDimensionsFromLocalSource(): void
+    {
         if (! DiskUrlResolver::isLocal(PackageConfig::sourceDisk())) {
             return;
         }
@@ -227,5 +239,26 @@ final class ResponsiveImg extends Component
             $this->width ??= $size[0];
             $this->height ??= $size[1];
         }
+    }
+
+    private function detectDimensionsFromManifest(): void
+    {
+        $dimensions = $this->manifest()->dimensions(
+            $this->getImageInfo()->getRelativePathnameWithoutExtension()
+        );
+
+        if ($dimensions !== null) {
+            $this->width ??= $dimensions['width'];
+            $this->height ??= $dimensions['height'];
+        }
+    }
+
+    /**
+     * The manifest for the configured target disk/directory. Resolved through
+     * the container so the file is read at most once per request.
+     */
+    private function manifest(): DimensionsManifest
+    {
+        return app(DimensionsManifest::class);
     }
 }

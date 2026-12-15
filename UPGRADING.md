@@ -32,7 +32,7 @@ New options: `optimize` (set `false` to skip `spatie/image-optimizer` and its bi
 - **`--source-disk` now works end to end** — 0.x only used it for listing files while reading them from the configured disk. Both listing and reading now honor the option (and remote source disks are supported via streaming, no local-path requirement anymore).
 - **`getCssVariables()` uses the target disk `url`** when `enabled` is true (previously the source disk), matching the component's behavior. When disabled it now prefixes with the source disk `url` instead of returning a relative path.
 - **Component attributes** (`class`, `id`, …) are merged onto `<img>` for both rendering modes — 0.x put them on `<picture>`. `img-attributes` is rendered raw (unescaped).
-- **`width`/`height` are auto-detected** on local source disks when omitted; on remote disks they stay unset and `srcset` uses every configured size.
+- **`width`/`height` are auto-detected** when omitted: read from the source file on local disks, or from the committed `responsive-images-dimensions.json` manifest when the source is remote. When neither knows them they stay unset and `srcset` uses every configured size.
 - **Invalid `image/pjpg` MIME type removed** — `pjpg` now maps to `image/jpeg`, and `<source>` elements with an unknown type are skipped.
 - **Generation decodes each source once per output format** and sizes are resized descending — significantly fewer image loads per run.
 - **Incremental runs**: images whose full-size variants already exist on the target disk are skipped (use `--force` to regenerate).
@@ -42,7 +42,12 @@ New options: `optimize` (set `false` to skip `spatie/image-optimizer` and its bi
 
 - Command options: `--path` (single file), `--force`, `--sizes`, `--extensions`, `--dry-run`, `--queue` (dispatches `GenerateResponsiveImageJob` per image).
 - Command alias: `images:craft`.
-- `responsive-image-craft:clean` — deletes target variants whose source no longer exists (`--dry-run` supported).
+- `responsive-image-craft:clean` — deletes stale target variants (missing source **or** config-mismatched size/format; foreign extensions untouched) and prunes orphaned manifest entries (`--dry-run` supported).
+- `responsive-image-craft:sync` — additive local↔remote synchronization of the media directories (`--push`/`--pull`, `--variants-only`, `--dry-run`, `--engine=rclone|flysystem` with rclone auto-detection).
+- `responsive-image-craft:delete-source {path}` — deletes a source image, its variants and its manifest entry.
+- `responsive-images-dimensions.json` — committed dimensions manifest (`dimensions_manifest` config); lets remote-only topologies render `width`/`height`.
+- `ResponsiveImageCraft::mediaUrl($path)` — URL of a non-image file on the source disk.
+- New config keys: `remote_disk`, `rclone_binary`, `sync_directories`, `dimensions_manifest`.
 - Events: `ResponsiveImageGenerated`, `ResponsiveImageGenerationFailed`.
 - Component: `fetch-priority` attribute (`high`/`low`/`auto`).
 

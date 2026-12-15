@@ -211,3 +211,41 @@ it('renders the plain img without srcset when disabled', function () {
         ->not->toContain('srcset')
         ->toContain('src="https://source.test/images/photo.jpg"');
 });
+
+it('detects dimensions from the manifest when the source is not local', function () {
+    config()->set('filesystems.disks.remote-source', ['driver' => 's3']);
+    config()->set('responsive-image-craft.source_disk', 'remote-source');
+    file_put_contents(
+        $this->manifestPath(),
+        json_encode(['images/photo' => ['width' => 640, 'height' => 480]])
+    );
+
+    $component = new ResponsiveImg('images/photo.jpg');
+
+    expect($component->width)->toBe(640)
+        ->and($component->height)->toBe(480);
+});
+
+it('keeps explicit dimensions over the manifest ones', function () {
+    file_put_contents(
+        $this->manifestPath(),
+        json_encode(['images/photo' => ['width' => 640, 'height' => 480]])
+    );
+    config()->set('filesystems.disks.remote-source', ['driver' => 's3']);
+    config()->set('responsive-image-craft.source_disk', 'remote-source');
+
+    $component = new ResponsiveImg('images/photo.jpg', width: 100);
+
+    expect($component->width)->toBe(100)
+        ->and($component->height)->toBe(480);
+});
+
+it('leaves dimensions empty when neither source nor manifest know them', function () {
+    config()->set('filesystems.disks.remote-source', ['driver' => 's3']);
+    config()->set('responsive-image-craft.source_disk', 'remote-source');
+
+    $component = new ResponsiveImg('images/unknown.jpg');
+
+    expect($component->width)->toBeNull()
+        ->and($component->height)->toBeNull();
+});

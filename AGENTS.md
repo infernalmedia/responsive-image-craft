@@ -39,11 +39,13 @@ There is no frontend build step: `resources/js` and `resources/scss` are publish
 - Commit messages follow Conventional Commits in English, e.g. `feat:`, `fix(scope):`, `chore:` (see git history).
 - Every tunable lives in `config/responsive-image-craft.php`; source/target disks, directories and sizes have env fallbacks. v1 config keys (`enabled`, `output_formats`, `skip_formats`, `ignored_extensions`, `ignored_filenames`, `input_formats`) are read through `Support/PackageConfig`; `Support/LegacyConfig` maps old 0.x keys when a published config still uses them.
 - Generated variants are named `filename@{width}.{ext}`; the `filename_spacer` (`@`) is shared by `SrcsetGenerator`, the component, the facade and the SCSS (`$filenameSpacer`) — keep them consistent.
+- `responsive-images-dimensions.json` (key `dimensions_manifest`) is a committed lock-file-style manifest feeding `width`/`height` at render time — keep its format sorted, one entry per line, so `git merge` stays clean. Written by generate/job only; `sync` never touches it, `clean`/`delete-source` prune it.
+- `sync` is strictly additive and covers `source_directory` + `sync_directories` + `target_directory`; deletions belong to `clean`/`delete-source`. Rclone credentials travel via `RCLONE_CONFIG_*` env vars — never argv.
 - `composer test` must stay at 100% line coverage (Pest `--coverage`).
 
 ## Repository layout
 
-- `src/` — service provider, `Commands/` (generate + clean), `Jobs/`, `Support/` (PackageConfig, LegacyConfig, DiskUrlResolver, SourceImageResolver, GenerationOptions, SrcsetGenerator, ImageProcessor), `Events/`, core class, `ImageInfoFromString`, view component, facade, exception
+- `src/` — service provider, `Commands/` (generate + clean + sync + delete-source), `Jobs/`, `Support/` (PackageConfig, LegacyConfig, DiskUrlResolver, Disks, SourceImageResolver, GenerationOptions, SrcsetGenerator, ImageProcessor, DimensionsManifest, SyncListing/SyncDiff/SyncTransport + flysystem/rclone transports), `Events/`, core class, `ImageInfoFromString`, view component, facade, exception
 - `config/responsive-image-craft.php` — package configuration
 - `resources/views/` — Blade component template
 - `resources/scss/` — publishable mixins and helper functions

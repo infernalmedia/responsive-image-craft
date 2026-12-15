@@ -11,9 +11,11 @@ use Illuminate\Support\Facades\Storage;
 use Infernalmedia\ResponsiveImageCraft\Events\ResponsiveImageGenerationFailed;
 use Infernalmedia\ResponsiveImageCraft\ImageInfoFromString;
 use Infernalmedia\ResponsiveImageCraft\Jobs\GenerateResponsiveImageJob;
+use Infernalmedia\ResponsiveImageCraft\Support\DimensionsManifest;
 use Infernalmedia\ResponsiveImageCraft\Support\Disks;
 use Infernalmedia\ResponsiveImageCraft\Support\GenerationOptions;
 use Infernalmedia\ResponsiveImageCraft\Support\ImageProcessor;
+use Infernalmedia\ResponsiveImageCraft\Support\PackageConfig;
 use Spatie\TemporaryDirectory\TemporaryDirectory;
 use Throwable;
 
@@ -48,6 +50,8 @@ final class GenerateResponsiveImages extends Command
     private ?string $queueName = null;
 
     private ?string $singlePath = null;
+
+    private ?string $scanDirectory = null;
 
     private int $generatedImages = 0;
 
@@ -97,6 +101,7 @@ final class GenerateResponsiveImages extends Command
         $processor = new ImageProcessor($options);
         $existingTargets = $this->existingTargetFiles($options);
         $temporaryDirectory = (new TemporaryDirectory)->create();
+        $manifest = DimensionsManifest::load(PackageConfig::dimensionsManifest());
 
         try {
             $this->withProgressBar(
@@ -106,11 +111,16 @@ final class GenerateResponsiveImages extends Command
                     $processor,
                     $options,
                     $existingTargets,
-                    $temporaryDirectory
+                    $temporaryDirectory,
+                    $manifest
                 )
             );
         } finally {
             $temporaryDirectory->delete();
+        }
+
+        if (! $manifest->isEmpty()) {
+            $manifest->save(PackageConfig::dimensionsManifest());
         }
 
         $this->storeLogToJsonFile($options);
@@ -140,7 +150,8 @@ final class GenerateResponsiveImages extends Command
         ImageProcessor $processor,
         GenerationOptions $options,
         array $existingTargets,
-        TemporaryDirectory $temporaryDirectory
+        TemporaryDirectory $temporaryDirectory,
+        DimensionsManifest $manifest
     ): void {
         if (! $options->force && $this->isFullyGenerated($processor, $image, $existingTargets)) {
             $this->skippedImages++;
@@ -149,7 +160,7 @@ final class GenerateResponsiveImages extends Command
         }
 
         try {
-            $generated = $processor->process($image, $temporaryDirectory);
+            $result = $processor->process($image, $temporaryDirectory);
             $temporaryDirectory->empty();
         } catch (Throwable $exception) {
             $this->logError($image, $exception->getMessage());
@@ -159,7 +170,8 @@ final class GenerateResponsiveImages extends Command
             return;
         }
 
-        $this->logGenerated($image, $generated);
+        $manifest->put($processor->manifestKey($image), $result['width'], $result['height']);
+        $this->logGenerated($image, $result['generated']);
         $this->treatedImages++;
     }
 
@@ -254,11 +266,11 @@ final class GenerateResponsiveImages extends Command
 
         $sourceDisk = $this->resolveSourceDisk($options);
         $this->singlePath = $this->resolvePath();
-        $sourceDirectory = $this->resolveSourceDirectory($options);
+        $this->scanDirectory = $this->resolveSourceDirectory($options);
 
         return new GenerationOptions(
             sourceDisk: $sourceDisk,
-            sourceDirectory: $sourceDirectory,
+            sourceDirectory: $options->sourceDirectory,
             targetDisk: $options->targetDisk,
             targetDirectory: $options->targetDirectory,
             sizes: $this->resolveSizes($options),
@@ -398,7 +410,7 @@ final class GenerateResponsiveImages extends Command
     {
         /** @var string[] $files */
         $files = $this->singlePath === null
-            ? Storage::disk($options->sourceDisk)->allFiles($options->sourceDirectory)
+            ? Storage::disk($options->sourceDisk)->allFiles($this->scanDirectory ?? $options->sourceDirectory)
             : [$this->singlePath];
 
         return collect($files)
@@ -424,13 +436,7 @@ final class GenerateResponsiveImages extends Command
 
     private function targetListingRoot(GenerationOptions $options): string
     {
-        if ($this->singlePath === null) {
-            return $options->sourceDirectory;
-        }
-
-        $directory = pathinfo($this->singlePath, PATHINFO_DIRNAME);
-
-        return $directory === '.' ? '' : $directory;
+        return $options->targetDirectory;
     }
 
     /**

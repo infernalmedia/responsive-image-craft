@@ -3,8 +3,12 @@
 namespace Infernalmedia\ResponsiveImageCraft;
 
 use Infernalmedia\ResponsiveImageCraft\Commands\CleanResponsiveImages;
+use Infernalmedia\ResponsiveImageCraft\Commands\DeleteSourceImage;
 use Infernalmedia\ResponsiveImageCraft\Commands\GenerateResponsiveImages;
+use Infernalmedia\ResponsiveImageCraft\Commands\SyncResponsiveImages;
+use Infernalmedia\ResponsiveImageCraft\Support\DimensionsManifest;
 use Infernalmedia\ResponsiveImageCraft\Support\LegacyConfig;
+use Infernalmedia\ResponsiveImageCraft\Support\PackageConfig;
 use Infernalmedia\ResponsiveImageCraft\View\Components\ResponsiveImg;
 use Override;
 use Spatie\LaravelPackageTools\Commands\InstallCommand;
@@ -29,6 +33,8 @@ final class ResponsiveImageCraftServiceProvider extends PackageServiceProvider
             ->hasCommands([
                 GenerateResponsiveImages::class,
                 CleanResponsiveImages::class,
+                SyncResponsiveImages::class,
+                DeleteSourceImage::class,
             ])
             ->hasInstallCommand(function (InstallCommand $command) {
                 $command
@@ -45,6 +51,11 @@ final class ResponsiveImageCraftServiceProvider extends PackageServiceProvider
     public function packageRegistered(): void
     {
         LegacyConfig::apply();
+
+        $this->app->singleton(
+            DimensionsManifest::class,
+            fn () => DimensionsManifest::load(PackageConfig::dimensionsManifest())
+        );
     }
 
     public function packageBooted(): void

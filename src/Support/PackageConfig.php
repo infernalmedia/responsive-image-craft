@@ -31,6 +31,53 @@ final class PackageConfig
         return (string) config(self::PREFIX.'target_directory', 'images');
     }
 
+    public static function remoteDisk(): string
+    {
+        return (string) config(self::PREFIX.'remote_disk', 's3');
+    }
+
+    public static function rcloneBinary(): string
+    {
+        return (string) config(self::PREFIX.'rclone_binary', 'rclone');
+    }
+
+    /**
+     * Extra media directories synced alongside the source directory.
+     *
+     * @return string[]
+     */
+    public static function syncDirectories(): array
+    {
+        return array_values(array_filter(
+            array_map('strval', (array) config(self::PREFIX.'sync_directories', []))
+        ));
+    }
+
+    /**
+     * Every media directory synced besides the variants: the source
+     * directory plus the configured extra ones.
+     *
+     * @return string[]
+     */
+    public static function mediaDirectories(): array
+    {
+        return array_values(array_unique([
+            self::sourceDirectory(),
+            ...self::syncDirectories(),
+        ]));
+    }
+
+    /**
+     * Path of the committed dimensions manifest file.
+     */
+    public static function dimensionsManifest(): string
+    {
+        return (string) config(
+            self::PREFIX.'dimensions_manifest',
+            base_path('responsive-images-dimensions.json')
+        );
+    }
+
     /**
      * @return int[]
      */

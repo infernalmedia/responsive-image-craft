@@ -37,7 +37,7 @@ it('generates the original, full-size formats and every size', function () {
     $this->seedFixtureImage();
     $image = new ImageInfoFromString('images/photo.jpg', 'public');
 
-    $generated = makeProcessor()->process($image, $this->temporaryDirectory);
+    $result = makeProcessor()->process($image, $this->temporaryDirectory);
 
     foreach ([50, 100, 200] as $width) {
         Storage::disk('target')->assertExists("images/photo@{$width}.webp");
@@ -49,8 +49,46 @@ it('generates the original, full-size formats and every size', function () {
 
     // 'jpg' holds the optimized original plus its 3 size variants; its
     // full-size entry is the original itself, not a re-encoded copy.
-    expect($generated['webp'])->toHaveCount(4)
-        ->and($generated['jpg'])->toHaveCount(4);
+    expect($result['generated']['webp'])->toHaveCount(4)
+        ->and($result['generated']['jpg'])->toHaveCount(4)
+        ->and($result['width'])->toBe(320)
+        ->and($result['height'])->toBe(240);
+});
+
+it('still captures dimensions when every output format is skipped', function () {
+    config()->set('responsive-image-craft.skip_formats', ['jpg' => ['webp', 'jpg']]);
+    $this->seedFixtureImage();
+    $image = new ImageInfoFromString('images/photo.jpg', 'public');
+
+    $result = makeProcessor()->process($image, $this->temporaryDirectory);
+
+    expect($result['width'])->toBe(320)
+        ->and($result['height'])->toBe(240);
+});
+
+it('rebases target paths onto the target directory', function () {
+    $this->seedFixtureImage();
+    $image = new ImageInfoFromString('img_source/blog/photo.jpg', 'public');
+    Storage::disk('public')->move('images/photo.jpg', 'img_source/blog/photo.jpg');
+
+    makeProcessor([
+        'sourceDirectory' => 'img_source',
+        'targetDirectory' => 'img-responsive',
+    ])->process($image, $this->temporaryDirectory);
+
+    Storage::disk('target')->assertExists('img-responsive/blog/photo.jpg');
+    Storage::disk('target')->assertExists('img-responsive/blog/photo@100.webp');
+    Storage::disk('target')->assertMissing('img_source/blog/photo@100.webp');
+});
+
+it('exposes the manifest key as the target path without extension', function () {
+    $image = new ImageInfoFromString('images/blog/photo.jpg', 'public');
+
+    expect(makeProcessor()->manifestKey($image))->toBe('images/blog/photo')
+        ->and(makeProcessor([
+            'sourceDirectory' => 'images',
+            'targetDirectory' => 'img-responsive',
+        ])->manifestKey($image))->toBe('img-responsive/blog/photo');
 });
 
 it('resizes variants below the original width', function () {

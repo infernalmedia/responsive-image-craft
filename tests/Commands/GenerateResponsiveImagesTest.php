@@ -290,3 +290,29 @@ it('can generate a single file chosen interactively', function () {
     Storage::disk('target')->assertExists('other/second.jpg');
     Storage::disk('target')->assertMissing('images/photo.jpg');
 });
+
+it('records the source dimensions in the manifest', function () {
+    $this->seedFixtureImage();
+
+    $this->artisan('responsive-image-craft:generate', ['--no-interaction' => true])->assertSuccessful();
+
+    $manifest = json_decode(file_get_contents($this->manifestPath()), true);
+
+    expect($manifest)->toHaveKey('images/photo')
+        ->and($manifest['images/photo'])->toBe(['width' => 320, 'height' => 240]);
+});
+
+it('merges new dimensions into the existing manifest', function () {
+    file_put_contents(
+        $this->manifestPath(),
+        json_encode(['images/other' => ['width' => 100, 'height' => 100]])
+    );
+    $this->seedFixtureImage();
+
+    $this->artisan('responsive-image-craft:generate', ['--no-interaction' => true])->assertSuccessful();
+
+    $manifest = json_decode(file_get_contents($this->manifestPath()), true);
+
+    expect($manifest)->toHaveKey('images/other')
+        ->and($manifest)->toHaveKey('images/photo');
+});

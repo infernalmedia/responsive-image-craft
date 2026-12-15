@@ -9,7 +9,9 @@ Tools for generating and displaying responsive images in a Laravel app:
 
 - an Artisan command that generates variants for every image of a source disk,
 - a Blade component that renders a `<picture>` with the matching `srcset`s,
-- SCSS mixins that turn those variants into CSS variables for `background-image` use.
+- SCSS mixins that turn those variants into CSS variables for `background-image` use,
+- a sync command that mirrors media directories between a local staging disk and a remote bucket (S3 / DigitalOcean Space),
+- a committed dimensions manifest so rendered pages get `width`/`height` even when the source images live on a remote disk.
 
 Requires PHP 8.4+ and Laravel 12 or 13. **Upgrading from 0.x? See [UPGRADING.md](UPGRADING.md).**
 
@@ -37,6 +39,21 @@ return [
     'target_disk' => env('RESPONSIVE_IMAGES_TARGET_DISK', 's3'),
     'source_directory' => env('RESPONSIVE_IMAGES_SOURCE_DIRECTORY', 'images'),
     'target_directory' => env('RESPONSIVE_IMAGES_TARGET_DIRECTORY', 'images'),
+
+    // Remote disk synchronized by responsive-image-craft:sync.
+    'remote_disk' => env('RESPONSIVE_IMAGES_REMOTE_DISK', 's3'),
+
+    // rclone binary used by sync when available.
+    'rclone_binary' => env('RESPONSIVE_IMAGES_RCLONE_BINARY', 'rclone'),
+
+    // Extra media directories synced alongside sources and variants.
+    'sync_directories' => [],
+
+    // Committed JSON file holding detected source dimensions.
+    'dimensions_manifest' => env(
+        'RESPONSIVE_IMAGES_DIMENSIONS_MANIFEST',
+        base_path('responsive-images-dimensions.json')
+    ),
 
     // Widths (px) for which variants are generated.
     'sizes' => explode(',', env('RESPONSIVE_IMAGES_SIZES', '320,640,880,1024,1200,1760,2100')),
@@ -109,6 +126,17 @@ The source disk may be remote (S3, FTP…): files are streamed to a temporary di
 
 Run the command in an interactive terminal without options and it asks for the missing values: run mode (process now / dry run / queue), source disk, scope (whole directory or a single file), directory, widths, output formats and whether to regenerate existing variants. Any option passed on the command line is not asked again — and `--no-interaction` disables prompting entirely (CI, scripts).
 
+### Dimensions manifest
+
+Each generated image also records its source `width`/`height` into `responsive-images-dimensions.json` (the `dimensions_manifest` path). It's a small generated file **meant to be committed**, like a lock file — sorted JSON, one entry per line, so `git merge` resolves concurrent additions cleanly. The Blade component reads it to emit `width`/`height` without touching the source files, which is what makes fully remote source disks work at render time.
+
+```json
+{
+    "images/hero": {"width":1920,"height":1080},
+    "images/photo": {"width":320,"height":240}
+}
+```
+
 Already-generated images are **skipped** on incremental runs (unless `--force`), and a summary is always written to `images-log.json` on the target disk:
 
 ```json
@@ -128,11 +156,60 @@ Already-generated images are **skipped** on incremental runs (unless `--force`),
 ### Cleaning up stale variants
 
 ```bash
-php artisan responsive-image-craft:clean        # delete variants whose source is gone
+php artisan responsive-image-craft:clean        # delete stale variants
 php artisan responsive-image-craft:clean --dry-run
 ```
 
+A variant is **stale** when its source no longer exists, or when it no longer matches the configured sizes/formats (e.g. a removed width, a format now skipped or dropped from `output_formats`). Files with foreign extensions are never touched, so the target disk may share a bucket with unrelated content. Orphaned dimensions-manifest entries are pruned at the same time.
+
 Interactively, it asks for the source/target disks and directory, lists the stale files and asks for confirmation before deleting anything.
+
+## Remote media and synchronization
+
+The natural production topology is **remote-first**: point `source_disk` and `target_disk` at an S3-compatible bucket (e.g. a DigitalOcean Space) and let pages render URLs straight from it — the committed manifest supplies `width`/`height`, so a fresh checkout displays images correctly with zero local media.
+
+`responsive-image-craft:sync` is the escape hatch: it mirrors the media directories between a local staging disk and `remote_disk`, copying only missing or outdated files. The synchronized directories are `source_directory` plus everything in `sync_directories` (videos, PDFs…), and `target_directory` for the generated variants.
+
+```bash
+php artisan responsive-image-craft:sync --pull      # stage everything locally
+php artisan responsive-image-craft:sync --pull --variants-only
+php artisan responsive-image-craft:sync --push      # send curated files back
+php artisan responsive-image-craft:sync --push --dry-run
+```
+
+| Option              | Effect                                                         |
+| ------------------- | -------------------------------------------------------------- |
+| `--push` / `--pull` | Direction (asked interactively when neither is given)          |
+| `--local-disk=`     | Local staging disk (default: the configured target disk)       |
+| `--remote-disk=`    | Remote disk (default: `remote_disk`)                           |
+| `--variants-only`   | Synchronize only the generated variants directory              |
+| `--force`           | Transfer files even when they look up to date                  |
+| `--dry-run`         | List the files that would be transferred without copying       |
+| `--engine=`         | Force the transfer engine: `rclone` or `flysystem`             |
+
+Transfers are **strictly additive** — sync never deletes. For a local↔S3 pair, an installed `rclone` binary is auto-detected and used (much faster than Flysystem streaming); credentials reach it through `RCLONE_CONFIG_*` env vars, never on the command line. Use `--engine=flysystem` to force the fallback.
+
+> **Known limitation:** a file counts as "changed" when its size differs or its `mtime` is newer than the remote copy. Replacing a file with a *same-sized* one whose `mtime` is not newer — e.g. restored from a backup with `cp -p` — is silently skipped. Run with `--force` (or `touch` the file) to push it. A `--checksum` mode would close the gap but costs one hash per file per run — not planned unless a real workflow needs it.
+
+### Deleting a source image
+
+Because sync is additive, removing an original is a dedicated operation:
+
+```bash
+php artisan responsive-image-craft:delete-source images/photo.jpg
+php artisan responsive-image-craft:delete-source images/photo.jpg --dry-run
+```
+
+It deletes the source file, every variant and full-size conversion on the target disk, and the manifest entry — after listing them and asking for confirmation (`--force` skips it).
+
+### Media URLs
+
+For files that live alongside the sources but are not images (videos, PDFs — the `sync_directories` crowd), the facade builds their URL from the source disk:
+
+```php
+ResponsiveImageCraft::mediaUrl('videos/clip.mp4');
+// https://cdn.example.com/videos/clip.mp4
+```
 
 ### Events
 
@@ -183,7 +260,7 @@ Renders:
 </picture>
 ```
 
-`width`/`height` are **detected automatically on local source disks** when omitted — the `sizes` attribute then defaults to the matching `Npx` breakpoints. On remote disks they stay unset and the full size list is used. With `skip-responsive` (or `enabled=false`) a plain `<img>` pointing at the source disk is rendered.
+`width`/`height` are **detected automatically** when omitted — read from the source file on local disks, or from the committed `dimensions_manifest` when the source lives on a remote disk. The `sizes` attribute then defaults to the matching `Npx` breakpoints. When neither the file nor the manifest knows the dimensions, they stay unset and the full size list is used. With `skip-responsive` (or `enabled=false`) a plain `<img>` pointing at the source disk is rendered.
 
 ### CSS variables
 

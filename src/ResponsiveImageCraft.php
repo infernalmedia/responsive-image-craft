@@ -2,6 +2,7 @@
 
 namespace Infernalmedia\ResponsiveImageCraft;
 
+use Infernalmedia\ResponsiveImageCraft\Exceptions\InvalidDiskException;
 use Infernalmedia\ResponsiveImageCraft\Support\DiskUrlResolver;
 use Infernalmedia\ResponsiveImageCraft\Support\PackageConfig;
 
@@ -43,6 +44,19 @@ final class ResponsiveImageCraft
         }
 
         return $cssVariables;
+    }
+
+    /**
+     * URL of a media file stored next to the source images on the source
+     * disk — for non-image media (videos, PDFs) living on the same remote.
+     *
+     * @param  string  $path  Path of the file relative to the disk
+     *
+     * @throws InvalidDiskException when the source disk has no url configured
+     */
+    public function mediaUrl(string $path): string
+    {
+        return DiskUrlResolver::baseUrl(PackageConfig::sourceDisk()).'/'.ltrim($path, '/');
     }
 
     /**

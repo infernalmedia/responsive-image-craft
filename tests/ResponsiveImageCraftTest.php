@@ -34,6 +34,17 @@ it('uses the source disk url when responsive images are disabled', function () {
         ->and($variables)->toContain('--jpg-50:url(https://source.test/images/photo@50.jpg);');
 });
 
+it('builds a media url on the source disk', function () {
+    expect((new ResponsiveImageCraft)->mediaUrl('videos/clip.mp4'))
+        ->toBe('https://source.test/videos/clip.mp4');
+});
+
+it('throws when the source disk has no url configured', function () {
+    Config::set('filesystems.disks.public', ['driver' => 'local']);
+
+    (new ResponsiveImageCraft)->mediaUrl('videos/clip.mp4');
+})->throws(InvalidDiskException::class);
+
 it('leaves absolute urls untouched', function () {
     $variables = (new ResponsiveImageCraft)->getCssVariables('https://cdn.example.com/photo.jpg', 50, ['jpg']);
 

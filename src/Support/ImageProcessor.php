@@ -26,28 +26,50 @@ final class ImageProcessor
     ) {}
 
     /**
-     * @return array<string, string[]> Generated target paths, keyed by extension
+     * @return array{generated: array<string, string[]>, width: int, height: int}
+     *                                                                            Generated target paths keyed by extension, plus the source dimensions
      */
     public function process(ImageInfoFromString $image, TemporaryDirectory $temporaryDirectory): array
     {
         $localPath = (new SourceImageResolver($temporaryDirectory))->resolve($image);
 
         $generated = [];
+        $imageWidth = 0;
+        $imageHeight = 0;
 
         $this->optimizeOriginal($image, $localPath, $temporaryDirectory);
         $generated[$image->getFileExtension()][] = $this->targetPath($image, $image->getFilename());
 
-        $imageWidth = $this->imageWidth($localPath);
-
         foreach ($this->outputExtensionsFor($image) as $extension) {
-            foreach ($this->generateFormat($image, $localPath, $imageWidth, $extension, $temporaryDirectory) as $file) {
+            ['files' => $files, 'width' => $imageWidth, 'height' => $imageHeight] = $this->generateFormat(
+                $image,
+                $localPath,
+                $extension,
+                $temporaryDirectory
+            );
+
+            foreach ($files as $file) {
                 $generated[$extension][] = $file;
             }
         }
 
+        // Every output format skipped: decode once, only for the dimensions.
+        if ($imageWidth === 0) {
+            [$imageWidth, $imageHeight] = $this->decodeDimensions($localPath);
+        }
+
         ResponsiveImageGenerated::dispatch($image->getRelativePathname(), $generated);
 
-        return $generated;
+        return ['generated' => $generated, 'width' => $imageWidth, 'height' => $imageHeight];
+    }
+
+    /**
+     * The target path of the source image itself, without extension —
+     * used as the dimensions manifest key.
+     */
+    public function manifestKey(ImageInfoFromString $image): string
+    {
+        return $this->targetPath($image, $image->getFilenameWithoutExtension());
     }
 
     /**
@@ -118,12 +140,13 @@ final class ImageProcessor
     }
 
     /**
-     * @return string[] Generated target paths for this format
+     * @return array{files: string[], width: int, height: int}
+     *                                                         Generated target paths for this format, plus the source dimensions
+     *                                                         read from the already-decoded driver — no extra decode needed
      */
     private function generateFormat(
         ImageInfoFromString $image,
         string $localPath,
-        int $imageWidth,
         string $extension,
         TemporaryDirectory $temporaryDirectory
     ): array {
@@ -131,6 +154,8 @@ final class ImageProcessor
         $name = $image->getFilenameWithoutExtension();
 
         $driver = Image::load($localPath)->format($extension);
+        $imageWidth = $driver->getWidth();
+        $imageHeight = $driver->getHeight();
 
         if ($this->options->optimize) {
             $driver->optimize($this->optimizerChain());
@@ -160,7 +185,7 @@ final class ImageProcessor
             $generated[] = $this->targetPath($image, $fileName);
         }
 
-        return $generated;
+        return ['files' => $generated, 'width' => $imageWidth, 'height' => $imageHeight];
     }
 
     /**
@@ -180,21 +205,20 @@ final class ImageProcessor
         return $sizes;
     }
 
-    private function imageWidth(string $localPath): int
+    /**
+     * @return array{0: int, 1: int}
+     */
+    private function decodeDimensions(string $localPath): array
     {
-        $size = @getimagesize($localPath);
+        $driver = Image::load($localPath);
 
-        if ($size !== false) {
-            return $size[0];
-        }
-
-        return Image::load($localPath)->getWidth();
+        return [$driver->getWidth(), $driver->getHeight()];
     }
 
     private function storeToTarget(ImageInfoFromString $image, string $tempFile, string $fileName): void
     {
         Storage::disk($this->options->targetDisk)->putFileAs(
-            $image->getRelativePath(),
+            $this->targetDirectoryFor($image),
             file: $tempFile,
             name: $fileName,
             options: 'public'
@@ -203,9 +227,38 @@ final class ImageProcessor
 
     private function targetPath(ImageInfoFromString $image, string $fileName): string
     {
-        $directory = $image->getRelativePath();
+        $directory = $this->targetDirectoryFor($image);
 
         return $directory === '' ? $fileName : "{$directory}/{$fileName}";
+    }
+
+    /**
+     * Target directory of a file: its path relative to the source
+     * directory, rebased onto the target directory. When both directories
+     * share the same name this is a no-op; it is what allows layouts like
+     * `img_source` → `img-responsive` on a shared remote disk. Files
+     * outside the source directory (explicit `--path`) are mirrored
+     * as-is so their variants stay next to the referenced path.
+     */
+    private function targetDirectoryFor(ImageInfoFromString $image): string
+    {
+        $relativePath = $image->getRelativePath();
+        $sourceDirectory = trim($this->options->sourceDirectory, '/');
+
+        $inside = $sourceDirectory !== ''
+            && ($relativePath === $sourceDirectory || str_starts_with($relativePath, "{$sourceDirectory}/"));
+
+        if (! $inside) {
+            return $relativePath;
+        }
+
+        $subPath = trim(substr($relativePath, strlen($sourceDirectory)), '/');
+        $targetDirectory = trim($this->options->targetDirectory, '/');
+
+        return implode('/', array_filter(
+            [$targetDirectory, $subPath],
+            fn (string $part) => $part !== ''
+        ));
     }
 
     private function optimizerChain(): OptimizerChain

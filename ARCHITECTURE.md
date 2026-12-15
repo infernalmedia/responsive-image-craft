@@ -12,16 +12,25 @@ src/
   ImageInfoFromString.php                   Path parsing + filtering rules (disk-aware)
   Commands/GenerateResponsiveImages.php     Artisan command (orchestration only)
   Commands/CleanResponsiveImages.php        `responsive-image-craft:clean`
+  Commands/SyncResponsiveImages.php         `responsive-image-craft:sync` (local ↔ remote)
+  Commands/DeleteSourceImage.php            `responsive-image-craft:delete-source`
   Jobs/GenerateResponsiveImageJob.php       Per-image job for --queue
   Events/ResponsiveImageGenerated.php       Success event
   Events/ResponsiveImageGenerationFailed.php Failure event
   Support/PackageConfig.php                 Typed accessors over config
   Support/LegacyConfig.php                  0.x config key → v1 key fallback
   Support/DiskUrlResolver.php               Disk url + local-driver helpers
+  Support/Disks.php                         Configured disk names for prompts
   Support/SourceImageResolver.php           Local path or remote → temp copy
   Support/GenerationOptions.php             Normalized generation settings
   Support/SrcsetGenerator.php               Variant names, urls and srcset
   Support/ImageProcessor.php                Optimize/convert/resize pipeline
+  Support/DimensionsManifest.php            Committed width/height manifest (JSON file)
+  Support/SyncTransport.php                 Transfer engine contract
+  Support/FlysystemSyncTransport.php        Streams through Laravel disks
+  Support/RcloneSyncTransport.php           rclone wrapper for local ↔ s3 pairs
+  Support/SyncListing.php                   Recursive file listing + metadata
+  Support/SyncDiff.php                      Missing/outdated file selection
   View/Components/ResponsiveImg.php         Blade component class
   Facades/ResponsiveImageCraft.php          Laravel facade
   Exceptions/InvalidDiskException.php       Disk url validation errors
@@ -33,7 +42,7 @@ resources/
 tests/                                      Pest tests (Orchestra Testbench)
 ```
 
-The package has three pillars: **generation** (Artisan command + `ImageProcessor`), **rendering** (Blade component) and **CSS variables + SCSS** (facade and publishable assets).
+The package has four pillars: **generation** (Artisan command + `ImageProcessor`), **rendering** (Blade component + dimensions manifest), **CSS variables + SCSS** (facade and publishable assets) and **synchronization** (`sync` command over a transport, `clean`/`delete-source` for removals).
 
 ## 1. Generation — `responsive-image-craft:generate`
 
@@ -49,16 +58,39 @@ The package has three pillars: **generation** (Artisan command + `ImageProcessor
     - `SourceImageResolver` returns the local path directly for local disks, or streams remote files into a `TemporaryDirectory`
     - `ImageProcessor` optimizes the original once (unless `optimize=false`), then decodes the source **once per output format** and resizes descending through `sizes <= width`, saving `filename{spacer}{width}.{ext}` — all stored publicly on `target_disk`
 5. `--queue` dispatches one `GenerateResponsiveImageJob` per file instead; each job re-runs steps 4 and writes its own log entry.
-6. Write `images-log.json` (timestamp, per-file generated variants, per-file errors, skipped files) into `target_directory` on `target_disk`.
+6. Write `images-log.json` (timestamp, per-file generated variants, per-file errors, skipped files) into `target_directory` on `target_disk`, and record each source's `width`/`height` in the dimensions manifest.
 
-Failures are caught per file, logged, echoed and surfaced through `ResponsiveImageGenerationFailed`; successes dispatch `ResponsiveImageGenerated`. `responsive-image-craft:clean` lists `target_directory`, keeps originals and variants whose source still exists, and deletes the rest (`--dry-run` supported).
+Failures are caught per file, logged, echoed and surfaced through `ResponsiveImageGenerationFailed`; successes dispatch `ResponsiveImageGenerated`.
+
+`responsive-image-craft:clean` lists `target_directory` and deletes what no longer matches reality: variants whose source disappeared (`REASON_ORPHAN`) and variants that contradict the current sizes/formats configuration (`REASON_OUTDATED` — removed width, skipped format, dropped `output_formats` entry). Files with foreign extensions are ignored so the target disk can share a bucket. After deleting files it prunes the orphaned manifest entries (`--dry-run` touches nothing).
+
+`responsive-image-craft:delete-source {path}` is the only way to remove an **original**: it deletes the source file, every matching variant and full-size conversion on the target disk (matched on the manifest key, so the `photo`/`photo-2` prefix trap can't happen), and the manifest entry. Interactive confirmation, `--dry-run`, `--force`.
+
+## 1b. Dimensions manifest — `Support/DimensionsManifest`
+
+A committed JSON file (`dimensions_manifest`, default `base_path('responsive-images-dimensions.json')`) mapping a source key (`source_directory`-relative path without extension, rebased onto the target directory layout) to `{width, height}`.
+
+- Written by `generate` and `GenerateResponsiveImageJob` (entry per processed source); pruned by `clean` (orphans) and `delete-source`.
+- Read by the `ResponsiveImg` component and by `ResponsiveImageCraft` as the dimension fallback for remote source disks — this is what makes remote-first rendering work without HTTP calls.
+- **Format matters**: keys sorted, one entry per line, so `git merge` unions concurrent generations instead of conflicting. Treat it like a lock file: commit it, don't hand-edit it.
+- Registered as a container singleton (`DimensionsManifest::load(path)`); under classic PHP-FPM that's one small file read per request.
+
+## 1c. Synchronization — `responsive-image-craft:sync`
+
+Topology assumption: production disks are remote-first (sources and variants on a Space/bucket); a checkout holds code only. `sync` mirrors the media directories between a **local staging disk** (`--local-disk`, defaults to `target_disk`) and **`remote_disk`** — pull stages files for curation, push sends curated content back.
+
+- Directories synced: `source_directory` + `sync_directories` (the "media directories") and `target_directory`; `--variants-only` restricts to the variants directory.
+- `SyncListing` enumerates files with size+mtime, `SyncDiff::transfers()` selects missing or newer files (`--force` overrides). **Additive only** — deletions go through `clean`/`delete-source` because their source-based semantics are safe in multi-developer workflows.
+    - The comparison is *strictly newer* `mtime` on purpose: after a push, the remote copy's `mtime` is the upload time (newer than the local file's), so `!=` would re-push everything every run. Trade-off accepted: a same-sized replacement carrying an older `mtime` (restored backup) is skipped — `--force` is the documented escape hatch, a `--checksum` mode is a known non-goal.
+- Transports: `FlysystemSyncTransport` streams through Laravel disks (any pair); `RcloneSyncTransport` shells out to `rclone copy` for local↔s3 pairs — auto-detected when the `rclone_binary` exists and the pair qualifies, overridable via `--engine`. S3 credentials are passed to rclone as `RCLONE_CONFIG_*` environment variables — never on argv (process lists are readable).
+- The command itself never writes the manifest — it only moves bytes; dimensions require decoding the image, which only generation does.
 
 ## 2. Rendering — `<x-infernal-responsive-img>`
 
 `src/View/Components/ResponsiveImg.php` is registered with the `infernal` prefix by the service provider and renders `resources/views/components/responsive-img.blade.php`.
 
 - Base URL resolution: `filesystems.disks.{target_disk}.url` when `enabled` is true, otherwise `source_disk`. Throws `InvalidDiskException` when the key is missing or empty.
-- When `width`/`height` are omitted, they are detected via `getimagesize()` on local source disks only (remote disks leave them unset).
+- When `width`/`height` are omitted, they are detected via `getimagesize()` on local source disks, falling back to the `DimensionsManifest` (which remote-only topologies rely on). When neither knows them they stay unset.
 - `SrcsetGenerator` builds `{base}/{path}/{name}{spacer}{size}.{ext} {size}w` entries for each filtered size (`sizes <= width`, or all sizes when no `width` is given) and appends the original at `{width}w`.
 - The template emits one `<source type="{mime}" srcset sizes>` per output format (config `output_formats` minus `skip_formats` minus formats without a known mime type), then an `<img>` fallback with `alt` (falls back to `app.name`), `loading` (`lazy`/`eager`), `decoding` (`async`/`auto`), `fetchpriority` (`high`/`low`/`auto`), `width`/`height`, `sizes` and raw `img-attributes`.
 - `skip-responsive` renders a bare `<img>`; all extra attributes are merged onto `<img>` in both modes; `container-class` augments the configured wrapper class (`container_css_class_name`, default `img-container`).
@@ -78,7 +110,7 @@ Failures are caught per file, logged, echoed and surfaced through `ResponsiveIma
 
 ## Service provider
 
-`ResponsiveImageCraftServiceProvider` extends `PackageServiceProvider` and declares: the config file, views, the `ResponsiveImg` component (`infernal` prefix), the `GenerateResponsiveImages` + `CleanResponsiveImages` commands, and an install command that publishes the config. `packageBooted()` additionally registers the SCSS/JS publish group with configurable target paths (`scss_path`, `js_path`).
+`ResponsiveImageCraftServiceProvider` extends `PackageServiceProvider` and declares: the config file, views, the `ResponsiveImg` component (`infernal` prefix), the `GenerateResponsiveImages`, `CleanResponsiveImages`, `SyncResponsiveImages` and `DeleteSourceImage` commands, and an install command that publishes the config. `packageBooted()` additionally registers the `DimensionsManifest` singleton and the SCSS/JS publish group with configurable target paths (`scss_path`, `js_path`).
 
 ## Data flow
 
@@ -94,10 +126,14 @@ ImageInfoFromString filtering ──► ImageProcessor
         │  stored publicly · skipped when already generated (--force overrides)
         ▼
 target disk   {name}@{width}.{ext}  +  {name}.{ext}  +  images-log.json
+        │  repo         responsive-images-dimensions.json (committed)
         │
         ├─► <x-infernal-responsive-img> ──► <picture><source srcset>…<img srcset>
         └─► ResponsiveImageCraft::getCssVariables() ──► --ext-width vars
                   └─► SCSS mixins ──► background-image / image-set() media queries
+
+local staging disk ⇄ responsive-image-craft:sync ⇄ remote disk (bucket)
+        (media dirs + variants; additive — rclone or flysystem engine)
 ```
 
 ## Configuration reference
@@ -109,6 +145,10 @@ target disk   {name}@{width}.{ext}  +  {name}.{ext}  +  images-log.json
 | `target_disk`              | `RESPONSIVE_IMAGES_TARGET_DISK`      | `s3`                               | Disk receiving generated files                |
 | `source_directory`         | `RESPONSIVE_IMAGES_SOURCE_DIRECTORY` | `images`                           | Root directory scanned                        |
 | `target_directory`         | `RESPONSIVE_IMAGES_TARGET_DIRECTORY` | `images`                           | Directory for `images-log.json`               |
+| `remote_disk`              | `RESPONSIVE_IMAGES_REMOTE_DISK`      | `s3`                               | Bucket synchronized by `sync`                 |
+| `rclone_binary`            | `RESPONSIVE_IMAGES_RCLONE_BINARY`    | `rclone`                           | rclone binary name/path for the sync engine   |
+| `sync_directories`         | `RESPONSIVE_IMAGES_SYNC_DIRECTORIES` | `[]`                               | Extra media dirs synced (comma-separated)     |
+| `dimensions_manifest`      | `RESPONSIVE_IMAGES_DIMENSIONS_MANIFEST` | `base_path('responsive-images-dimensions.json')` | Committed width/height manifest path |
 | `sizes`                    | `RESPONSIVE_IMAGES_SIZES`            | `320,640,880,1024,1200,1760,2100`  | Widths to generate (comma-separated)          |
 | `output_formats`           | —                                    | `[jpg, png, avif, webp]`           | Output formats                                |
 | `skip_formats`             | —                                    | `jpg→[png]`, `png→[jpg]`           | Output formats skipped per source extension   |

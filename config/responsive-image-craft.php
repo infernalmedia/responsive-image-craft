@@ -16,6 +16,33 @@ return [
     'target_directory' => env('RESPONSIVE_IMAGES_TARGET_DIRECTORY', 'images'),
 
     /*
+    | Remote disk synchronized with the local one by
+    | responsive-image-craft:sync — typically a DigitalOcean Space or any
+    | S3-compatible bucket.
+    */
+    'remote_disk' => env('RESPONSIVE_IMAGES_REMOTE_DISK', 's3'),
+
+    /*
+    | rclone binary used by responsive-image-craft:sync when available.
+    | Useful when rclone is installed outside of PATH.
+    */
+    'rclone_binary' => env('RESPONSIVE_IMAGES_RCLONE_BINARY', 'rclone'),
+
+    /*
+    | Extra media directories synchronized by responsive-image-craft:sync
+    | alongside the source and target directories — e.g. `videos`, `files`.
+    */
+    'sync_directories' => array_filter(explode(',', (string) env('RESPONSIVE_IMAGES_SYNC_DIRECTORIES', ''))),
+
+    /*
+    | Dimensions manifest written by the generation and read by the Blade
+    | component to emit width/height without touching the source images,
+    | even when they live on a remote disk. Small generated metadata meant
+    | to be committed, like a lock file.
+    */
+    'dimensions_manifest' => env('RESPONSIVE_IMAGES_DIMENSIONS_MANIFEST', base_path('responsive-images-dimensions.json')),
+
+    /*
     | Widths, in pixels, used to generate responsive image variants.
     */
     'sizes' => array_map('intval', explode(',', (string) env('RESPONSIVE_IMAGES_SIZES', '320,640,880,1024,1200,1760,2100'))),
