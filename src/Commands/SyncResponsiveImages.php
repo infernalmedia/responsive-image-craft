@@ -179,6 +179,8 @@ final class SyncResponsiveImages extends Command
         $engine = $this->stringOption('engine');
 
         if ($engine === 'flysystem') {
+            $this->info('Using the flysystem engine.');
+
             return new FlysystemSyncTransport;
         }
 
@@ -215,6 +217,8 @@ final class SyncResponsiveImages extends Command
 
             return new RcloneSyncTransport($binary);
         }
+
+        $this->info('Using the flysystem engine.');
 
         return new FlysystemSyncTransport;
     }

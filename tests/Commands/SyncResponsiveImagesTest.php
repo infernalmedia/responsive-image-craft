@@ -25,6 +25,7 @@ it('pushes missing variants to the remote disk', function () {
     putWithMtime('target', 'img-responsive/photo@100.webp', 'variant');
 
     $this->artisan('responsive-image-craft:sync', ['--no-interaction' => true, '--push' => true])
+        ->expectsOutputToContain('Using the flysystem engine')
         ->assertSuccessful();
 
     expect(Storage::disk('remote')->get('img-responsive/photo@100.webp'))->toBe('variant');
@@ -162,7 +163,9 @@ it('transfers with the flysystem engine when requested explicitly', function () 
         '--no-interaction' => true,
         '--push' => true,
         '--engine' => 'flysystem',
-    ])->assertSuccessful();
+    ])
+        ->expectsOutputToContain('Using the flysystem engine')
+        ->assertSuccessful();
 
     expect(Storage::disk('remote')->get('img-responsive/photo@100.webp'))->toBe('variant');
 });
