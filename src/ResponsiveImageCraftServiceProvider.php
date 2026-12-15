@@ -5,6 +5,7 @@ namespace Infernalmedia\ResponsiveImageCraft;
 use Infernalmedia\ResponsiveImageCraft\Commands\CleanResponsiveImages;
 use Infernalmedia\ResponsiveImageCraft\Commands\DeleteSourceImage;
 use Infernalmedia\ResponsiveImageCraft\Commands\GenerateResponsiveImages;
+use Infernalmedia\ResponsiveImageCraft\Commands\InteractiveMenu;
 use Infernalmedia\ResponsiveImageCraft\Commands\SyncResponsiveImages;
 use Infernalmedia\ResponsiveImageCraft\Support\DimensionsManifest;
 use Infernalmedia\ResponsiveImageCraft\Support\LegacyConfig;
@@ -35,6 +36,7 @@ final class ResponsiveImageCraftServiceProvider extends PackageServiceProvider
                 CleanResponsiveImages::class,
                 SyncResponsiveImages::class,
                 DeleteSourceImage::class,
+                InteractiveMenu::class,
             ])
             ->hasInstallCommand(function (InstallCommand $command) {
                 $command

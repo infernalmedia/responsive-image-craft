@@ -15,6 +15,7 @@ use Throwable;
 
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\select;
+use function Laravel\Prompts\text;
 
 /**
  * Deletes a source image and everything generation produced from it: the
@@ -26,7 +27,7 @@ use function Laravel\Prompts\select;
 final class DeleteSourceImage extends Command
 {
     protected $signature = 'responsive-image-craft:delete-source
-        {path : Source image path, relative to the source disk}
+        {path? : Source image path, relative to the source disk}
         {--source-disk= : Disk the source image lives on}
         {--target-disk= : Disk where variants live}
         {--dry-run : List what would be deleted without deleting}
@@ -47,7 +48,18 @@ final class DeleteSourceImage extends Command
             PackageConfig::targetDisk()
         );
 
-        $image = new ImageInfoFromString((string) $this->argument('path'), $sourceDisk);
+        $path = $this->stringArgument('path') ?? $this->prompted(fn () => text(
+            label: 'Path to the source image on the source disk',
+            required: true,
+        ));
+
+        if (! is_string($path) || trim($path) === '') {
+            $this->error('A source image path is required.');
+
+            return self::FAILURE;
+        }
+
+        $image = new ImageInfoFromString($path, $sourceDisk);
 
         if (! $image->isSupportedFile()) {
             $this->error("[{$image->getRelativePathname()}] is not a supported source image.");
@@ -189,6 +201,13 @@ final class DeleteSourceImage extends Command
     private function stringOption(string $name): ?string
     {
         $value = $this->option($name);
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    private function stringArgument(string $name): ?string
+    {
+        $value = $this->argument($name);
 
         return is_string($value) && $value !== '' ? $value : null;
     }

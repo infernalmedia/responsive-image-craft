@@ -159,6 +159,12 @@ it('aborts when the deletion is declined interactively', function () {
     Storage::disk('target')->assertExists('images/photo@100.webp');
 });
 
+it('requires a path when not interactive', function () {
+    $this->artisan('responsive-image-craft:delete-source', ['--no-interaction' => true])
+        ->expectsOutputToContain('A source image path is required')
+        ->assertFailed();
+});
+
 it('warns and continues when a deletion fails', function () {
     $manager = app('filesystem');
 
