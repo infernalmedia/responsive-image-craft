@@ -14,6 +14,7 @@ src/
   Commands/CleanResponsiveImages.php        `responsive-image-craft:clean`
   Commands/SyncResponsiveImages.php         `responsive-image-craft:sync` (local ↔ remote)
   Commands/DeleteSourceImage.php            `responsive-image-craft:delete-source`
+  Commands/InteractiveMenu.php              `ric` interactive hub + config check
   Jobs/GenerateResponsiveImageJob.php       Per-image job for --queue
   Events/ResponsiveImageGenerated.php       Success event
   Events/ResponsiveImageGenerationFailed.php Failure event
@@ -84,6 +85,10 @@ Topology assumption: production disks are remote-first (sources and variants on 
     - The comparison is *strictly newer* `mtime` on purpose: after a push, the remote copy's `mtime` is the upload time (newer than the local file's), so `!=` would re-push everything every run. Trade-off accepted: a same-sized replacement carrying an older `mtime` (restored backup) is skipped — `--force` is the documented escape hatch, a `--checksum` mode is a known non-goal.
 - Transports: `FlysystemSyncTransport` streams through Laravel disks (any pair); `RcloneSyncTransport` shells out to `rclone copy` for local↔s3 pairs — auto-detected when the `rclone_binary` exists and the pair qualifies, overridable via `--engine`. S3 credentials are passed to rclone as `RCLONE_CONFIG_*` environment variables — never on argv (process lists are readable).
 - The command itself never writes the manifest — it only moves bytes; dimensions require decoding the image, which only generation does.
+
+## 1d. Interactive hub — `ric`
+
+`Commands/InteractiveMenu` is a thin interactive front-end over the other commands: a `select` menu loops until Quit, each choice runs `$this->call('responsive-image-craft:<task>')` so the delegated command keeps its own prompts (interactivity propagates through `call`). `ric {task}` jumps straight to a task; non-interactive invocation prints the task list and exits. Two behaviours live in the hub itself because they span commands: a **configuration check** (disks configured, `url` present on source/target, manifest path writable, rclone presence — informational) and a **post-generation offer** to chain `sync --push`.
 
 ## 2. Rendering — `<x-infernal-responsive-img>`
 

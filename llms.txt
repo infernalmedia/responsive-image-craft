@@ -19,6 +19,7 @@ Source images are read from a configurable filesystem disk, optimized, converted
 - [CleanResponsiveImages](src/Commands/CleanResponsiveImages.php): `responsive-image-craft:clean` removes stale variants (orphans + config mismatches) and prunes manifest entries
 - [SyncResponsiveImages](src/Commands/SyncResponsiveImages.php): `responsive-image-craft:sync` additive local↔remote sync of media + variant dirs
 - [DeleteSourceImage](src/Commands/DeleteSourceImage.php): `responsive-image-craft:delete-source` removes a source, its variants and its manifest entry
+- [InteractiveMenu](src/Commands/InteractiveMenu.php): `ric` interactive hub — menu routing to the commands plus a configuration check
 - [GenerateResponsiveImageJob](src/Jobs/GenerateResponsiveImageJob.php): per-image job dispatched by `--queue`
 - [DimensionsManifest](src/Support/DimensionsManifest.php): committed sorted-JSON width/height manifest read at render time
 - [SyncTransport](src/Support/SyncTransport.php) + [FlysystemSyncTransport](src/Support/FlysystemSyncTransport.php) + [RcloneSyncTransport](src/Support/RcloneSyncTransport.php): sync engines (auto-detected, `RCLONE_CONFIG_*` env credentials)

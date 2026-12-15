@@ -44,7 +44,8 @@ New options: `optimize` (set `false` to skip `spatie/image-optimizer` and its bi
 - Command alias: `images:craft`.
 - `responsive-image-craft:clean` — deletes stale target variants (missing source **or** config-mismatched size/format; foreign extensions untouched) and prunes orphaned manifest entries (`--dry-run` supported).
 - `responsive-image-craft:sync` — additive local↔remote synchronization of the media directories (`--push`/`--pull`, `--variants-only`, `--dry-run`, `--engine=rclone|flysystem` with rclone auto-detection).
-- `responsive-image-craft:delete-source {path}` — deletes a source image, its variants and its manifest entry.
+- `responsive-image-craft:delete-source {path}` — deletes a source image, its variants and its manifest entry (`{path}` optional — prompted interactively).
+- `ric` — interactive hub: a menu routing to every command plus a configuration check (`ric {task}` jumps straight to one).
 - `responsive-images-dimensions.json` — committed dimensions manifest (`dimensions_manifest` config); lets remote-only topologies render `width`/`height`.
 - `ResponsiveImageCraft::mediaUrl($path)` — URL of a non-image file on the source disk.
 - New config keys: `remote_disk`, `rclone_binary`, `sync_directories`, `dimensions_manifest`.

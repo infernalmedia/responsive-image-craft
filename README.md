@@ -109,6 +109,8 @@ The **source and target disks need a `url` configured** in `config/filesystems.p
 php artisan responsive-image-craft:generate
 ```
 
+> **Prefer guidance?** `php artisan ric` opens an interactive menu that routes you through every command below (generate, sync, clean, delete-source) plus a configuration check — `php artisan ric {task}` jumps straight to one.
+
 For every file under `source_directory` on `source_disk`, the command writes onto `target_disk`/`target_directory`: the original itself (in every allowed output format) plus one resized variant per configured width, named `photo@880.jpg`.
 
 The source disk may be remote (S3, FTP…): files are streamed to a temporary directory before processing. Each image is decoded once per output format and sizes are resized descending — far fewer image loads than 0.x.
@@ -198,9 +200,10 @@ Because sync is additive, removing an original is a dedicated operation:
 ```bash
 php artisan responsive-image-craft:delete-source images/photo.jpg
 php artisan responsive-image-craft:delete-source images/photo.jpg --dry-run
+php artisan responsive-image-craft:delete-source           # asks for the path
 ```
 
-It deletes the source file, every variant and full-size conversion on the target disk, and the manifest entry — after listing them and asking for confirmation (`--force` skips it).
+It deletes the source file, every variant and full-size conversion on the target disk, and the manifest entry — after listing them and asking for confirmation (`--force` skips it). Interactively it also asks for the path when omitted and the disks to use.
 
 ### Media URLs
 

@@ -45,7 +45,7 @@ There is no frontend build step: `resources/js` and `resources/scss` are publish
 
 ## Repository layout
 
-- `src/` — service provider, `Commands/` (generate + clean + sync + delete-source), `Jobs/`, `Support/` (PackageConfig, LegacyConfig, DiskUrlResolver, Disks, SourceImageResolver, GenerationOptions, SrcsetGenerator, ImageProcessor, DimensionsManifest, SyncListing/SyncDiff/SyncTransport + flysystem/rclone transports), `Events/`, core class, `ImageInfoFromString`, view component, facade, exception
+- `src/` — service provider, `Commands/` (generate + clean + sync + delete-source + `ric` interactive hub), `Jobs/`, `Support/` (PackageConfig, LegacyConfig, DiskUrlResolver, Disks, SourceImageResolver, GenerationOptions, SrcsetGenerator, ImageProcessor, DimensionsManifest, SyncListing/SyncDiff/SyncTransport + flysystem/rclone transports), `Events/`, core class, `ImageInfoFromString`, view component, facade, exception
 - `config/responsive-image-craft.php` — package configuration
 - `resources/views/` — Blade component template
 - `resources/scss/` — publishable mixins and helper functions
