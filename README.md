@@ -27,6 +27,8 @@ Publish the configuration file:
 php artisan vendor:publish --tag=responsive-image-craft-config
 ```
 
+The package also ships a [Laravel Boost](https://laravel.com/php/ai/boost) skill — `boost:install` picks it up automatically so your AI assistant knows the commands, the manifest convention and the remote-first workflow.
+
 <details>
 <summary>Default configuration</summary>
 

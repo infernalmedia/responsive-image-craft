@@ -50,6 +50,7 @@ There is no frontend build step: `resources/js` and `resources/scss` are publish
 - `resources/views/` — Blade component template
 - `resources/scss/` — publishable mixins and helper functions
 - `resources/js/` — `AssetsScssFile.js` Vite helper
+- `resources/boost/skills/` — Laravel Boost skill shipped to host apps (keep in sync with command/config changes)
 - `tests/` — Pest suite (`Pest.php` binds `TestCase` to the directory)
 
 ## CI (GitHub Actions)

@@ -43,6 +43,7 @@ Source images are read from a configurable filesystem disk, optimized, converted
 - [_responsive-background-images.scss](resources/scss/_responsive-background-images.scss): `media-query`, `responsive-background-image`, `responsive-background-image-from-existing-css-var` mixins
 - [_assets-url-helper.scss](resources/scss/_assets-url-helper.scss): URL, mime-type and `image-set()` builder functions
 - [AssetsScssFile.js](resources/js/AssetsScssFile.js): writes `_assets.scss` variables from Vite env at build time
+- [SKILL.md](resources/boost/skills/responsive-image-craft/SKILL.md): Laravel Boost skill auto-detected in host apps
 
 ## Tests
 
