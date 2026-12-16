@@ -39,6 +39,7 @@ class TestCase extends Orchestra
     public function getEnvironmentSetUp($app)
     {
         config()->set('database.default', 'testing');
+        config()->set('queue.default', 'sync');
 
         config()->set('filesystems.disks.public.url', 'https://source.test');
         config()->set('filesystems.disks.target', [

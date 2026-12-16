@@ -87,7 +87,6 @@ it('offers to sync after a successful generation', function () use ($menu) {
         ->expectsChoice('How should the images be processed?', 'process', [
             'process' => 'Process them now',
             'dry-run' => 'Dry run — list the files that would be generated',
-            'queue' => 'Dispatch one job per image to a queue',
         ])
         ->expectsChoice('Which disk contains the source images?', 'public', Disks::options())
         ->expectsChoice('What should be generated?', 'directory', [
@@ -114,7 +113,6 @@ it('does not offer to sync when the generation fails', function () {
         ->expectsChoice('How should the images be processed?', 'process', [
             'process' => 'Process them now',
             'dry-run' => 'Dry run — list the files that would be generated',
-            'queue' => 'Dispatch one job per image to a queue',
         ])
         ->expectsChoice('Which disk contains the source images?', 'public', Disks::options())
         ->expectsChoice('What should be generated?', 'directory', [
@@ -135,7 +133,6 @@ it('does not offer to sync when declined', function () {
         ->expectsChoice('How should the images be processed?', 'process', [
             'process' => 'Process them now',
             'dry-run' => 'Dry run — list the files that would be generated',
-            'queue' => 'Dispatch one job per image to a queue',
         ])
         ->expectsChoice('Which disk contains the source images?', 'public', Disks::options())
         ->expectsChoice('What should be generated?', 'directory', [

@@ -67,6 +67,7 @@ return [
         'mode_dry_run' => 'Simulation — lister les fichiers qui seraient générés',
         'mode_queue' => 'Envoyer un job par image à une file d’attente',
         'queue_label' => 'Sur quelle file d’attente les jobs doivent-ils rouler ?',
+        'queue_sync_notice' => 'La connexion de file d’attente est « sync » : les jobs s’exécuteront en ligne, un après l’autre, sans worker.',
         'select_scope' => 'Que faut-il générer ?',
         'scope_directory' => 'Toutes les images supportées d’un répertoire',
         'scope_file' => 'Un seul fichier',

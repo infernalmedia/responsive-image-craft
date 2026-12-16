@@ -234,16 +234,25 @@ final class GenerateResponsiveImages extends Command
             $this->mode = self::MODE_QUEUE;
             $this->queueName = $queue;
 
+            if (! $this->hasAsyncQueue()) {
+                $this->warn($this->t('generate.queue_sync_notice'));
+            }
+
             return;
+        }
+
+        $options = [
+            self::MODE_PROCESS => $this->t('generate.mode_process'),
+            self::MODE_DRY_RUN => $this->t('generate.mode_dry_run'),
+        ];
+
+        if ($this->hasAsyncQueue()) {
+            $options[self::MODE_QUEUE] = $this->t('generate.mode_queue');
         }
 
         $mode = $this->prompted(fn () => select(
             label: $this->t('generate.select_mode'),
-            options: [
-                self::MODE_PROCESS => $this->t('generate.mode_process'),
-                self::MODE_DRY_RUN => $this->t('generate.mode_dry_run'),
-                self::MODE_QUEUE => $this->t('generate.mode_queue'),
-            ],
+            options: $options,
             default: self::MODE_PROCESS,
         ));
 
@@ -262,6 +271,16 @@ final class GenerateResponsiveImages extends Command
                 $this->queueName = $queueName;
             }
         }
+    }
+
+    /**
+     * Queue mode only makes sense when the connection actually enqueues
+     * jobs — the sync driver runs them inline inside this command, so
+     * the run looks stuck with no per-image progress.
+     */
+    private function hasAsyncQueue(): bool
+    {
+        return config('queue.default') !== 'sync';
     }
 
     private function resolveOptions(): GenerationOptions

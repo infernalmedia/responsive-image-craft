@@ -111,6 +111,7 @@ it('dispatches jobs with --queue', function () {
     Bus::fake();
 
     $this->artisan('responsive-image-craft:generate', ['--no-interaction' => true, '--queue' => 'images'])
+        ->expectsOutputToContain('The queue connection is "sync"')
         ->assertSuccessful();
 
     Bus::assertDispatched(
@@ -204,7 +205,6 @@ it('asks for the missing values interactively', function () {
         ->expectsChoice('How should the images be processed?', 'process', [
             'process' => 'Process them now',
             'dry-run' => 'Dry run — list the files that would be generated',
-            'queue' => 'Dispatch one job per image to a queue',
         ])
         ->expectsChoice('Which disk contains the source images?', 'public', Disks::options())
         ->expectsChoice('What should be generated?', 'directory', [
@@ -227,7 +227,6 @@ it('can run a dry run chosen interactively', function () {
         ->expectsChoice('How should the images be processed?', 'dry-run', [
             'process' => 'Process them now',
             'dry-run' => 'Dry run — list the files that would be generated',
-            'queue' => 'Dispatch one job per image to a queue',
         ])
         ->expectsChoice('Which disk contains the source images?', 'public', Disks::options())
         ->expectsChoice('What should be generated?', 'directory', [
@@ -243,6 +242,7 @@ it('can run a dry run chosen interactively', function () {
 
 it('can dispatch jobs on a queue chosen interactively', function () {
     Bus::fake();
+    config()->set('queue.default', 'database');
 
     $this->artisan('responsive-image-craft:generate')
         ->expectsChoice('How should the images be processed?', 'queue', [
@@ -275,7 +275,6 @@ it('can generate a single file chosen interactively', function () {
         ->expectsChoice('How should the images be processed?', 'process', [
             'process' => 'Process them now',
             'dry-run' => 'Dry run — list the files that would be generated',
-            'queue' => 'Dispatch one job per image to a queue',
         ])
         ->expectsChoice('Which disk contains the source images?', 'public', Disks::options())
         ->expectsChoice('What should be generated?', 'file', [

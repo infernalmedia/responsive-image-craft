@@ -66,6 +66,7 @@ return [
         'mode_dry_run' => 'Dry run — list the files that would be generated',
         'mode_queue' => 'Dispatch one job per image to a queue',
         'queue_label' => 'Which queue should the jobs run on?',
+        'queue_sync_notice' => 'The queue connection is "sync": jobs will run inline, one after another, without a worker.',
         'select_scope' => 'What should be generated?',
         'scope_directory' => 'Every supported image in a directory',
         'scope_file' => 'A single file',
