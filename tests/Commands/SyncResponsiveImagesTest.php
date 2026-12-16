@@ -2,6 +2,7 @@
 
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
+use Infernalmedia\ResponsiveImageCraft\Support\Disks;
 
 beforeEach(function () {
     Storage::fake('target');
@@ -257,8 +258,8 @@ it('asks for the direction and disks interactively', function () {
             'push' => 'Push — upload the working copy to the remote disk',
             'pull' => 'Pull — download remote files into the working copy',
         ])
-        ->expectsChoice('Which local disk holds the working copy?', 'target', ['local', 'public', 's3', 'target'])
-        ->expectsChoice('Which remote disk should be synchronized?', 'remote', ['local', 'public', 's3', 'target', 'remote'])
+        ->expectsChoice('Which local disk holds the working copy?', 'target', Disks::options())
+        ->expectsChoice('Which remote disk should be synchronized?', 'remote', Disks::options('remote'))
         ->assertSuccessful();
 
     expect(Storage::disk('remote')->get('img-responsive/photo@100.webp'))->toBe('variant');

@@ -290,7 +290,7 @@ final class GenerateResponsiveImages extends Command
     {
         $disk = $this->stringOption('source-disk') ?? $this->prompted(fn () => select(
             label: $this->t('prompts.source_disk'),
-            options: Disks::all($options->sourceDisk),
+            options: Disks::options($options->sourceDisk),
             default: $options->sourceDisk,
         ));
 

@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Storage;
+use Infernalmedia\ResponsiveImageCraft\Support\Disks;
 
 beforeEach(function () {
     Storage::fake('public');
@@ -55,8 +56,8 @@ it('routes the choice to the delegated command prompts', function () use ($menu)
 
     $this->artisan('ric')
         ->expectsChoice('What do you want to do?', 'delete-source', $menu)
-        ->expectsChoice('Which disk contains the source image?', 'public', ['local', 'public', 's3', 'target'])
-        ->expectsChoice('Which disk contains the generated variants?', 'target', ['local', 'public', 's3', 'target'])
+        ->expectsChoice('Which disk contains the source image?', 'public', Disks::options())
+        ->expectsChoice('Which disk contains the generated variants?', 'target', Disks::options())
         ->expectsQuestion('Path to the source image on the source disk', 'images/photo.jpg')
         ->expectsConfirmation('Delete the source image and 1 related file?', 'yes')
         ->expectsChoice('What do you want to do?', 'quit', $menu)
@@ -68,8 +69,8 @@ it('routes the choice to the delegated command prompts', function () use ($menu)
 it('keeps running the menu after a failing task', function () use ($menu) {
     $this->artisan('ric')
         ->expectsChoice('What do you want to do?', 'delete-source', $menu)
-        ->expectsChoice('Which disk contains the source image?', 'public', ['local', 'public', 's3', 'target'])
-        ->expectsChoice('Which disk contains the generated variants?', 'target', ['local', 'public', 's3', 'target'])
+        ->expectsChoice('Which disk contains the source image?', 'public', Disks::options())
+        ->expectsChoice('Which disk contains the generated variants?', 'target', Disks::options())
         ->expectsQuestion('Path to the source image on the source disk', 'images/icon.svg')
         ->expectsOutputToContain('not a supported source image')
         ->expectsChoice('What do you want to do?', 'quit', $menu)
@@ -88,7 +89,7 @@ it('offers to sync after a successful generation', function () use ($menu) {
             'dry-run' => 'Dry run — list the files that would be generated',
             'queue' => 'Dispatch one job per image to a queue',
         ])
-        ->expectsChoice('Which disk contains the source images?', 'public', ['local', 'public', 's3', 'target'])
+        ->expectsChoice('Which disk contains the source images?', 'public', Disks::options())
         ->expectsChoice('What should be generated?', 'directory', [
             'directory' => 'Every supported image in a directory',
             'file' => 'A single file',
@@ -98,8 +99,8 @@ it('offers to sync after a successful generation', function () use ($menu) {
         ->expectsQuestion('Output formats to generate, comma-separated', 'webp')
         ->expectsConfirmation('Regenerate variants that already exist on the target disk?', 'no')
         ->expectsConfirmation('Push the generated files to the remote disk?', 'yes')
-        ->expectsChoice('Which local disk holds the working copy?', 'target', ['local', 'public', 's3', 'target'])
-        ->expectsChoice('Which remote disk should be synchronized?', 'remote', ['local', 'public', 's3', 'target', 'remote'])
+        ->expectsChoice('Which local disk holds the working copy?', 'target', Disks::options())
+        ->expectsChoice('Which remote disk should be synchronized?', 'remote', Disks::options('remote'))
         ->expectsChoice('What do you want to do?', 'quit', $menu)
         ->assertSuccessful();
 
@@ -115,7 +116,7 @@ it('does not offer to sync when the generation fails', function () {
             'dry-run' => 'Dry run — list the files that would be generated',
             'queue' => 'Dispatch one job per image to a queue',
         ])
-        ->expectsChoice('Which disk contains the source images?', 'public', ['local', 'public', 's3', 'target'])
+        ->expectsChoice('Which disk contains the source images?', 'public', Disks::options())
         ->expectsChoice('What should be generated?', 'directory', [
             'directory' => 'Every supported image in a directory',
             'file' => 'A single file',
@@ -136,7 +137,7 @@ it('does not offer to sync when declined', function () {
             'dry-run' => 'Dry run — list the files that would be generated',
             'queue' => 'Dispatch one job per image to a queue',
         ])
-        ->expectsChoice('Which disk contains the source images?', 'public', ['local', 'public', 's3', 'target'])
+        ->expectsChoice('Which disk contains the source images?', 'public', Disks::options())
         ->expectsChoice('What should be generated?', 'directory', [
             'directory' => 'Every supported image in a directory',
             'file' => 'A single file',

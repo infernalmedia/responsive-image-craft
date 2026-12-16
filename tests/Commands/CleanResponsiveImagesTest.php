@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Storage;
+use Infernalmedia\ResponsiveImageCraft\Support\Disks;
 
 beforeEach(function () {
     Storage::fake('public');
@@ -56,8 +57,8 @@ it('asks for missing values and confirmation before deleting', function () {
     Storage::disk('target')->put('images/gone.webp', 'x');
 
     $this->artisan('responsive-image-craft:clean')
-        ->expectsChoice('Which disk contains the source images?', 'public', ['local', 'public', 's3', 'target'])
-        ->expectsChoice('Which disk contains the generated variants?', 'target', ['local', 'public', 's3', 'target'])
+        ->expectsChoice('Which disk contains the source images?', 'public', Disks::options())
+        ->expectsChoice('Which disk contains the generated variants?', 'target', Disks::options())
         ->expectsQuestion('Which directory on the source disk should be scanned?', 'images')
         ->expectsQuestion('Which directory on the target disk should be scanned?', 'images')
         ->expectsConfirmation('Delete these 2 stale variants?', 'yes')
@@ -71,8 +72,8 @@ it('aborts when the deletion is declined interactively', function () {
     Storage::disk('target')->put('images/gone@100.jpg', 'x');
 
     $this->artisan('responsive-image-craft:clean')
-        ->expectsChoice('Which disk contains the source images?', 'public', ['local', 'public', 's3', 'target'])
-        ->expectsChoice('Which disk contains the generated variants?', 'target', ['local', 'public', 's3', 'target'])
+        ->expectsChoice('Which disk contains the source images?', 'public', Disks::options())
+        ->expectsChoice('Which disk contains the generated variants?', 'target', Disks::options())
         ->expectsQuestion('Which directory on the source disk should be scanned?', 'images')
         ->expectsQuestion('Which directory on the target disk should be scanned?', 'images')
         ->expectsConfirmation('Delete this stale variant?', 'no')

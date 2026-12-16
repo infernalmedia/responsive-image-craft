@@ -2,6 +2,7 @@
 
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
+use Infernalmedia\ResponsiveImageCraft\Support\Disks;
 
 beforeEach(function () {
     Storage::fake('public');
@@ -136,8 +137,8 @@ it('asks for the disks and confirmation interactively', function () {
     Storage::disk('target')->put('images/photo@100.webp', 'variant');
 
     $this->artisan('responsive-image-craft:delete-source', ['path' => 'images/photo.jpg'])
-        ->expectsChoice('Which disk contains the source image?', 'public', ['local', 'public', 's3', 'target'])
-        ->expectsChoice('Which disk contains the generated variants?', 'target', ['local', 'public', 's3', 'target'])
+        ->expectsChoice('Which disk contains the source image?', 'public', Disks::options())
+        ->expectsChoice('Which disk contains the generated variants?', 'target', Disks::options())
         ->expectsConfirmation('Delete the source image and 2 related files?', 'yes')
         ->assertSuccessful();
 
@@ -149,8 +150,8 @@ it('aborts when the deletion is declined interactively', function () {
     Storage::disk('target')->put('images/photo@100.webp', 'variant');
 
     $this->artisan('responsive-image-craft:delete-source', ['path' => 'images/photo.jpg'])
-        ->expectsChoice('Which disk contains the source image?', 'public', ['local', 'public', 's3', 'target'])
-        ->expectsChoice('Which disk contains the generated variants?', 'target', ['local', 'public', 's3', 'target'])
+        ->expectsChoice('Which disk contains the source image?', 'public', Disks::options())
+        ->expectsChoice('Which disk contains the generated variants?', 'target', Disks::options())
         ->expectsConfirmation('Delete the source image and 2 related files?', 'no')
         ->expectsOutputToContain('Aborted')
         ->assertSuccessful();
@@ -198,8 +199,8 @@ it('skips the confirmation with --force', function () {
         'path' => 'images/photo.jpg',
         '--force' => true,
     ])
-        ->expectsChoice('Which disk contains the source image?', 'public', ['local', 'public', 's3', 'target'])
-        ->expectsChoice('Which disk contains the generated variants?', 'target', ['local', 'public', 's3', 'target'])
+        ->expectsChoice('Which disk contains the source image?', 'public', Disks::options())
+        ->expectsChoice('Which disk contains the generated variants?', 'target', Disks::options())
         ->assertSuccessful();
 
     Storage::disk('public')->assertMissing('images/photo.jpg');

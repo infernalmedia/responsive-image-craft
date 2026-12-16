@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Infernalmedia\ResponsiveImageCraft\Events\ResponsiveImageGenerationFailed;
 use Infernalmedia\ResponsiveImageCraft\Jobs\GenerateResponsiveImageJob;
+use Infernalmedia\ResponsiveImageCraft\Support\Disks;
 
 beforeEach(function () {
     Storage::fake('public');
@@ -205,7 +206,7 @@ it('asks for the missing values interactively', function () {
             'dry-run' => 'Dry run — list the files that would be generated',
             'queue' => 'Dispatch one job per image to a queue',
         ])
-        ->expectsChoice('Which disk contains the source images?', 'public', ['local', 'public', 's3', 'target'])
+        ->expectsChoice('Which disk contains the source images?', 'public', Disks::options())
         ->expectsChoice('What should be generated?', 'directory', [
             'directory' => 'Every supported image in a directory',
             'file' => 'A single file',
@@ -228,7 +229,7 @@ it('can run a dry run chosen interactively', function () {
             'dry-run' => 'Dry run — list the files that would be generated',
             'queue' => 'Dispatch one job per image to a queue',
         ])
-        ->expectsChoice('Which disk contains the source images?', 'public', ['local', 'public', 's3', 'target'])
+        ->expectsChoice('Which disk contains the source images?', 'public', Disks::options())
         ->expectsChoice('What should be generated?', 'directory', [
             'directory' => 'Every supported image in a directory',
             'file' => 'A single file',
@@ -250,7 +251,7 @@ it('can dispatch jobs on a queue chosen interactively', function () {
             'queue' => 'Dispatch one job per image to a queue',
         ])
         ->expectsQuestion('Which queue should the jobs run on?', 'images-queue')
-        ->expectsChoice('Which disk contains the source images?', 'public', ['local', 'public', 's3', 'target'])
+        ->expectsChoice('Which disk contains the source images?', 'public', Disks::options())
         ->expectsChoice('What should be generated?', 'directory', [
             'directory' => 'Every supported image in a directory',
             'file' => 'A single file',
@@ -276,7 +277,7 @@ it('can generate a single file chosen interactively', function () {
             'dry-run' => 'Dry run — list the files that would be generated',
             'queue' => 'Dispatch one job per image to a queue',
         ])
-        ->expectsChoice('Which disk contains the source images?', 'public', ['local', 'public', 's3', 'target'])
+        ->expectsChoice('Which disk contains the source images?', 'public', Disks::options())
         ->expectsChoice('What should be generated?', 'file', [
             'directory' => 'Every supported image in a directory',
             'file' => 'A single file',

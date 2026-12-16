@@ -241,7 +241,7 @@ final class SyncResponsiveImages extends Command
     {
         $disk = $this->stringOption($option) ?? $this->prompted(fn () => select(
             label: $label,
-            options: Disks::all($default),
+            options: Disks::options($default),
             default: $default,
         ));
 
