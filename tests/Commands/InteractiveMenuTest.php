@@ -58,7 +58,7 @@ it('routes the choice to the delegated command prompts', function () use ($menu)
         ->expectsChoice('Which disk contains the source image?', 'public', ['local', 'public', 's3', 'target'])
         ->expectsChoice('Which disk contains the generated variants?', 'target', ['local', 'public', 's3', 'target'])
         ->expectsQuestion('Path to the source image on the source disk', 'images/photo.jpg')
-        ->expectsConfirmation('Delete the source image and 1 related files?', 'yes')
+        ->expectsConfirmation('Delete the source image and 1 related file?', 'yes')
         ->expectsChoice('What do you want to do?', 'quit', $menu)
         ->assertSuccessful();
 
@@ -98,7 +98,7 @@ it('offers to sync after a successful generation', function () use ($menu) {
         ->expectsQuestion('Output formats to generate, comma-separated', 'webp')
         ->expectsConfirmation('Regenerate variants that already exist on the target disk?', 'no')
         ->expectsConfirmation('Push the generated files to the remote disk?', 'yes')
-        ->expectsChoice('Which local disk holds the staging files?', 'target', ['local', 'public', 's3', 'target'])
+        ->expectsChoice('Which local disk holds the working copy?', 'target', ['local', 'public', 's3', 'target'])
         ->expectsChoice('Which remote disk should be synchronized?', 'remote', ['local', 'public', 's3', 'target', 'remote'])
         ->expectsChoice('What do you want to do?', 'quit', $menu)
         ->assertSuccessful();
@@ -173,6 +173,33 @@ it('fails the check when the manifest location is not writable', function () {
 
     $this->artisan('ric', ['task' => 'check'])
         ->expectsOutputToContain('is not writable')
+        ->assertFailed();
+});
+
+it('translates the console output to the app locale', function () {
+    app()->setLocale('fr');
+
+    $this->artisan('ric')
+        ->expectsChoice('Que voulez-vous faire ?', 'quit', [
+            'generate' => 'Générer les variantes d’images responsives',
+            'sync' => 'Synchroniser les médias avec un disque distant',
+            'clean' => 'Nettoyer les variantes désuètes',
+            'delete-source' => 'Supprimer une image source et ses variantes',
+            'check' => 'Vérifier la configuration',
+            'quit' => 'Quitter',
+        ])
+        ->assertSuccessful();
+
+    $this->artisan('ric', ['task' => 'bogus'])
+        ->expectsOutputToContain('Tâche inconnue [bogus]')
+        ->assertFailed();
+});
+
+it('honours the configured locale over the app locale', function () {
+    config()->set('responsive-image-craft.locale', 'fr');
+
+    $this->artisan('ric', ['task' => 'bogus'])
+        ->expectsOutputToContain('Tâche inconnue [bogus]')
         ->assertFailed();
 });
 

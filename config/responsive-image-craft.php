@@ -8,6 +8,12 @@ return [
     'enabled' => env('USE_RESPONSIVE_IMAGES', true),
 
     /*
+    | Language of the Artisan commands' output (prompts and messages).
+    | Shipped locales: en, fr. Null falls back to the app locale.
+    */
+    'locale' => env('RESPONSIVE_IMAGES_LOCALE'),
+
+    /*
     | Source and target disks and directories for the responsive images.
     */
     'source_disk' => env('RESPONSIVE_IMAGES_SOURCE_DISK', 'public'),

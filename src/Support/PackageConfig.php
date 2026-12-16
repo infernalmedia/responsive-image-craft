@@ -11,6 +11,16 @@ final class PackageConfig
         return (bool) config(self::PREFIX.'enabled', true);
     }
 
+    /**
+     * Locale forced on the console output — null means the app locale.
+     */
+    public static function locale(): ?string
+    {
+        $locale = config(self::PREFIX.'locale');
+
+        return is_string($locale) && $locale !== '' ? $locale : null;
+    }
+
     public static function sourceDisk(): string
     {
         return (string) config(self::PREFIX.'source_disk', 'public');

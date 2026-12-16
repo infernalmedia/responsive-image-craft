@@ -51,7 +51,7 @@ it('skips fully generated images on the second run', function () {
     $this->artisan('responsive-image-craft:generate', ['--no-interaction' => true])->assertSuccessful();
 
     $this->artisan('responsive-image-craft:generate', ['--no-interaction' => true])
-        ->expectsOutputToContain('1 images skipped')
+        ->expectsOutputToContain('1 image skipped')
         ->assertSuccessful();
 });
 
@@ -62,7 +62,7 @@ it('regenerates with --force', function () {
     Storage::disk('target')->delete('images/photo@50.jpg');
 
     $this->artisan('responsive-image-craft:generate', ['--no-interaction' => true])
-        ->expectsOutputToContain('1 images skipped')
+        ->expectsOutputToContain('1 image skipped')
         ->assertSuccessful();
 
     // The variant is still missing because only full-size existence is checked
@@ -99,7 +99,7 @@ it('honours --sizes and --extensions overrides', function () {
 it('lists planned files without writing on --dry-run', function () {
     $this->artisan('responsive-image-craft:generate', ['--no-interaction' => true, '--dry-run' => true])
         ->expectsOutputToContain('images/photo@50.jpg')
-        ->expectsOutputToContain('1 images would be processed')
+        ->expectsOutputToContain('1 image would be processed')
         ->assertSuccessful();
 
     Storage::disk('target')->assertMissing('images/photo.jpg');
@@ -236,7 +236,7 @@ it('can run a dry run chosen interactively', function () {
         ->expectsQuestion('Which directory on the source disk should be scanned?', 'images')
         ->expectsQuestion('Widths to generate, comma-separated', '50,100,200')
         ->expectsQuestion('Output formats to generate, comma-separated', 'webp,avif,jpg,png')
-        ->expectsOutputToContain('1 images would be processed')
+        ->expectsOutputToContain('1 image would be processed')
         ->assertSuccessful();
 });
 

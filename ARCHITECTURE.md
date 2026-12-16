@@ -78,7 +78,7 @@ A committed JSON file (`dimensions_manifest`, default `base_path('responsive-ima
 
 ## 1c. Synchronization — `responsive-image-craft:sync`
 
-Topology assumption: production disks are remote-first (sources and variants on a Space/bucket); a checkout holds code only. `sync` mirrors the media directories between a **local staging disk** (`--local-disk`, defaults to `target_disk`) and **`remote_disk`** — pull stages files for curation, push sends curated content back.
+Topology assumption: production disks are remote-first (sources and variants on a Space/bucket); a checkout holds code only. `sync` mirrors the media directories between a **local working-copy disk** (`--local-disk`, defaults to `target_disk`) and **`remote_disk`** — pull assembles a working copy for curation, push sends curated content back. "Working copy" means a scratch area on a local disk, unrelated to any staging environment.
 
 - Directories synced: `source_directory` + `sync_directories` (the "media directories") and `target_directory`; `--variants-only` restricts to the variants directory.
 - `SyncListing` enumerates files with size+mtime, `SyncDiff::transfers()` selects missing or newer files (`--force` overrides). **Additive only** — deletions go through `clean`/`delete-source` because their source-based semantics are safe in multi-developer workflows.
@@ -137,7 +137,7 @@ target disk   {name}@{width}.{ext}  +  {name}.{ext}  +  images-log.json
         └─► ResponsiveImageCraft::getCssVariables() ──► --ext-width vars
                   └─► SCSS mixins ──► background-image / image-set() media queries
 
-local staging disk ⇄ responsive-image-craft:sync ⇄ remote disk (bucket)
+local working-copy disk ⇄ responsive-image-craft:sync ⇄ remote disk (bucket)
         (media dirs + variants; additive — rclone or flysystem engine)
 ```
 

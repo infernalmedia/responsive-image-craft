@@ -253,12 +253,12 @@ it('asks for the direction and disks interactively', function () {
     putWithMtime('target', 'img-responsive/photo@100.webp', 'variant');
 
     $this->artisan('responsive-image-craft:sync')
-        ->expectsChoice('Which local disk holds the staging files?', 'target', ['local', 'public', 's3', 'target'])
-        ->expectsChoice('Which remote disk should be synchronized?', 'remote', ['local', 'public', 's3', 'target', 'remote'])
         ->expectsChoice('Which direction should be synchronized?', 'push', [
-            'push' => 'Push — upload local files to the remote disk',
-            'pull' => 'Pull — download remote files to the local disk',
+            'push' => 'Push — upload the working copy to the remote disk',
+            'pull' => 'Pull — download remote files into the working copy',
         ])
+        ->expectsChoice('Which local disk holds the working copy?', 'target', ['local', 'public', 's3', 'target'])
+        ->expectsChoice('Which remote disk should be synchronized?', 'remote', ['local', 'public', 's3', 'target', 'remote'])
         ->assertSuccessful();
 
     expect(Storage::disk('remote')->get('img-responsive/photo@100.webp'))->toBe('variant');

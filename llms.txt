@@ -44,6 +44,7 @@ Source images are read from a configurable filesystem disk, optimized, converted
 - [_assets-url-helper.scss](resources/scss/_assets-url-helper.scss): URL, mime-type and `image-set()` builder functions
 - [AssetsScssFile.js](resources/js/AssetsScssFile.js): writes `_assets.scss` variables from Vite env at build time
 - [SKILL.md](resources/boost/skills/responsive-image-craft/SKILL.md): Laravel Boost skill auto-detected in host apps
+- [resources/lang](resources/lang): `en`/`fr` console translations (`responsive-image-craft::` namespace) for every command prompt and message
 
 ## Tests
 

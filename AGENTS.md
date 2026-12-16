@@ -41,6 +41,7 @@ There is no frontend build step: `resources/js` and `resources/scss` are publish
 - Generated variants are named `filename@{width}.{ext}`; the `filename_spacer` (`@`) is shared by `SrcsetGenerator`, the component, the facade and the SCSS (`$filenameSpacer`) — keep them consistent.
 - `responsive-images-dimensions.json` (key `dimensions_manifest`) is a committed lock-file-style manifest feeding `width`/`height` at render time — keep its format sorted, one entry per line, so `git merge` stays clean. Written by generate/job only; `sync` never touches it, `clean`/`delete-source` prune it.
 - `sync` is strictly additive and covers `source_directory` + `sync_directories` + `target_directory`; deletions belong to `clean`/`delete-source`. Rclone credentials travel via `RCLONE_CONFIG_*` env vars — never argv.
+- User-facing console strings live in `resources/lang/{en,fr}/messages.php` under the `responsive-image-craft::messages.*` namespace — both locales ship and must stay in sync. Commands reach them through `Concerns/TranslatesConsole` (`$this->t()`/`$this->tChoice()`), which resolves the `locale` config key with the app locale as fallback. Countable messages use `trans_choice` pluralization; command signatures, `$description`s, disk names, paths and config keys stay English. The sync command calls the local scratch area a "working copy" — never "staging" (it is not a staging environment).
 - `composer test` must stay at 100% line coverage (Pest `--coverage`).
 
 ## Repository layout
@@ -50,6 +51,8 @@ There is no frontend build step: `resources/js` and `resources/scss` are publish
 - `resources/views/` — Blade component template
 - `resources/scss/` — publishable mixins and helper functions
 - `resources/js/` — `AssetsScssFile.js` Vite helper
+- `resources/lang/` — `en`/`fr` console translations (`responsive-image-craft::` namespace)
+- `resources/boost/` — Laravel Boost skill discovered by host apps
 - `resources/boost/skills/` — Laravel Boost skill shipped to host apps (keep in sync with command/config changes)
 - `tests/` — Pest suite (`Pest.php` binds `TestCase` to the directory)
 

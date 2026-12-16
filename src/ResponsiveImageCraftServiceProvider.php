@@ -29,6 +29,7 @@ final class ResponsiveImageCraftServiceProvider extends PackageServiceProvider
         $package
             ->name('responsive-image-craft')
             ->hasConfigFile()
+            ->hasTranslations()
             ->hasViews()
             ->hasViewComponent('infernal', ResponsiveImg::class)
             ->hasCommands([
@@ -42,10 +43,11 @@ final class ResponsiveImageCraftServiceProvider extends PackageServiceProvider
                 $command
                     ->publishConfigFile()
                     ->endWith(function (InstallCommand $command) {
-                        $command->info(
-                            "After setting scss directory in 'config/responsive-image-craft.php'
-                            run php artisan vendor:publish --tag=responsive-image-craft-scss"
-                        );
+                        $command->info(__(
+                            'responsive-image-craft::messages.install.after_publish',
+                            [],
+                            PackageConfig::locale()
+                        ));
                     });
             });
     }

@@ -75,7 +75,7 @@ it('aborts when the deletion is declined interactively', function () {
         ->expectsChoice('Which disk contains the generated variants?', 'target', ['local', 'public', 's3', 'target'])
         ->expectsQuestion('Which directory on the source disk should be scanned?', 'images')
         ->expectsQuestion('Which directory on the target disk should be scanned?', 'images')
-        ->expectsConfirmation('Delete these 1 stale variants?', 'no')
+        ->expectsConfirmation('Delete this stale variant?', 'no')
         ->expectsOutputToContain('Aborted')
         ->assertSuccessful();
 

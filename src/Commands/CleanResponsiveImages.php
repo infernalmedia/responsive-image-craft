@@ -5,6 +5,7 @@ namespace Infernalmedia\ResponsiveImageCraft\Commands;
 use Closure;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
+use Infernalmedia\ResponsiveImageCraft\Commands\Concerns\TranslatesConsole;
 use Infernalmedia\ResponsiveImageCraft\ImageInfoFromString;
 use Infernalmedia\ResponsiveImageCraft\Support\DimensionsManifest;
 use Infernalmedia\ResponsiveImageCraft\Support\Disks;
@@ -31,6 +32,8 @@ use function Laravel\Prompts\text;
  */
 final class CleanResponsiveImages extends Command
 {
+    use TranslatesConsole;
+
     private const string REASON_ORPHAN = 'orphan';
 
     private const string REASON_OUTDATED = 'outdated';
@@ -48,22 +51,22 @@ final class CleanResponsiveImages extends Command
     {
         $sourceDisk = $this->resolveDisk(
             'source-disk',
-            'Which disk contains the source images?',
+            $this->t('prompts.source_disk'),
             PackageConfig::sourceDisk()
         );
         $targetDisk = $this->resolveDisk(
             'target-disk',
-            'Which disk contains the generated variants?',
+            $this->t('prompts.target_disk'),
             PackageConfig::targetDisk()
         );
         $sourceDirectory = $this->resolveDirectory(
             'relative-source-path',
-            'Which directory on the source disk should be scanned?',
+            $this->t('prompts.source_directory'),
             PackageConfig::sourceDirectory()
         );
         $targetDirectory = $this->resolveDirectory(
             'target-directory',
-            'Which directory on the target disk should be scanned?',
+            $this->t('prompts.target_directory'),
             PackageConfig::targetDirectory()
         );
 
@@ -82,7 +85,7 @@ final class CleanResponsiveImages extends Command
             ->all();
 
         if ($stale === []) {
-            $this->info('No stale variant found.');
+            $this->info($this->t('clean.none'));
 
             return self::SUCCESS;
         }
@@ -92,13 +95,13 @@ final class CleanResponsiveImages extends Command
         }
 
         if ($this->option('dry-run')) {
-            $this->info(count($stale).' stale variants would be deleted.');
+            $this->info($this->tChoice('clean.would_delete', count($stale)));
 
             return self::SUCCESS;
         }
 
         if (! $this->confirmDeletion(count($stale))) {
-            $this->info('Aborted — nothing was deleted.');
+            $this->info($this->t('common.aborted'));
 
             return self::SUCCESS;
         }
@@ -119,7 +122,7 @@ final class CleanResponsiveImages extends Command
             $manifest->save(PackageConfig::dimensionsManifest());
         }
 
-        $this->info(count($stale).' stale variants deleted.');
+        $this->info($this->tChoice('clean.deleted', count($stale)));
 
         return self::SUCCESS;
     }
@@ -168,7 +171,7 @@ final class CleanResponsiveImages extends Command
     private function confirmDeletion(int $count): bool
     {
         return $this->prompted(fn () => confirm(
-            label: "Delete these {$count} stale variants?",
+            label: $this->tChoice('clean.confirm', $count),
             default: false,
         )) ?? true;
     }

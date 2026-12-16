@@ -10,7 +10,7 @@ Tools for generating and displaying responsive images in a Laravel app:
 - an Artisan command that generates variants for every image of a source disk,
 - a Blade component that renders a `<picture>` with the matching `srcset`s,
 - SCSS mixins that turn those variants into CSS variables for `background-image` use,
-- a sync command that mirrors media directories between a local staging disk and a remote bucket (S3 / DigitalOcean Space),
+- a sync command that mirrors media directories between a local working copy and a remote bucket (S3 / DigitalOcean Space),
 - a committed dimensions manifest so rendered pages get `width`/`height` even when the source images live on a remote disk.
 
 Requires PHP 8.4+ and Laravel 12 or 13. **Upgrading from 0.x? See [UPGRADING.md](UPGRADING.md).**
@@ -36,6 +36,9 @@ The package also ships a [Laravel Boost](https://laravel.com/php/ai/boost) skill
 return [
     // Toggle responsive images (srcset / CSS variables) vs. the original.
     'enabled' => env('USE_RESPONSIVE_IMAGES', true),
+
+    // Language of the Artisan output — shipped: en, fr (null = app locale).
+    'locale' => env('RESPONSIVE_IMAGES_LOCALE'),
 
     'source_disk' => env('RESPONSIVE_IMAGES_SOURCE_DISK', 'public'),
     'target_disk' => env('RESPONSIVE_IMAGES_TARGET_DISK', 's3'),
@@ -111,7 +114,7 @@ The **source and target disks need a `url` configured** in `config/filesystems.p
 php artisan responsive-image-craft:generate
 ```
 
-> **Prefer guidance?** `php artisan ric` opens an interactive menu that routes you through every command below (generate, sync, clean, delete-source) plus a configuration check — `php artisan ric {task}` jumps straight to one.
+> **Prefer guidance?** `php artisan ric` opens an interactive menu that routes you through every command below (generate, sync, clean, delete-source) plus a configuration check — `php artisan ric {task}` jumps straight to one. Console output ships `en` and `fr` translations — it follows the app's `locale`, or the `locale` config key (`RESPONSIVE_IMAGES_LOCALE`) to pin one.
 
 For every file under `source_directory` on `source_disk`, the command writes onto `target_disk`/`target_directory`: the original itself (in every allowed output format) plus one resized variant per configured width, named `photo@880.jpg`.
 
@@ -172,7 +175,7 @@ Interactively, it asks for the source/target disks and directory, lists the stal
 
 The natural production topology is **remote-first**: point `source_disk` and `target_disk` at an S3-compatible bucket (e.g. a DigitalOcean Space) and let pages render URLs straight from it — the committed manifest supplies `width`/`height`, so a fresh checkout displays images correctly with zero local media.
 
-`responsive-image-craft:sync` is the escape hatch: it mirrors the media directories between a local staging disk and `remote_disk`, copying only missing or outdated files. The synchronized directories are `source_directory` plus everything in `sync_directories` (videos, PDFs…), and `target_directory` for the generated variants.
+`responsive-image-craft:sync` is the escape hatch: it mirrors the media directories between a local working copy — a scratch area on a local disk used to pull media down for curation and push it back, unrelated to any staging environment — and `remote_disk`, copying only missing or outdated files. The synchronized directories are `source_directory` plus everything in `sync_directories` (videos, PDFs…), and `target_directory` for the generated variants.
 
 ```bash
 php artisan responsive-image-craft:sync --pull      # stage everything locally
@@ -184,7 +187,7 @@ php artisan responsive-image-craft:sync --push --dry-run
 | Option              | Effect                                                         |
 | ------------------- | -------------------------------------------------------------- |
 | `--push` / `--pull` | Direction (asked interactively when neither is given)          |
-| `--local-disk=`     | Local staging disk (default: the configured target disk)       |
+| `--local-disk=`     | Local disk holding the working copy (default: the configured target disk) |
 | `--remote-disk=`    | Remote disk (default: `remote_disk`)                           |
 | `--variants-only`   | Synchronize only the generated variants directory              |
 | `--force`           | Transfer files even when they look up to date                  |

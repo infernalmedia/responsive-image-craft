@@ -4,6 +4,7 @@ namespace Infernalmedia\ResponsiveImageCraft\Commands;
 
 use Closure;
 use Illuminate\Console\Command;
+use Infernalmedia\ResponsiveImageCraft\Commands\Concerns\TranslatesConsole;
 use Infernalmedia\ResponsiveImageCraft\Support\Disks;
 use Infernalmedia\ResponsiveImageCraft\Support\FlysystemSyncTransport;
 use Infernalmedia\ResponsiveImageCraft\Support\PackageConfig;
@@ -18,26 +19,30 @@ use function Laravel\Prompts\select;
 /**
  * Synchronizes the media directories — the configured source directory,
  * the extra sync_directories and the generated variants — between a local
- * staging disk and a remote disk (typically a DigitalOcean Space), copying
- * only missing or outdated files. Day-to-day, apps point their disks at
- * the remote and never pull anything; the pull direction exists to stage
- * a local checkout for media curation. Transfers are strictly additive:
- * deletion belongs to the clean and delete-source commands, whose
- * source-based semantics are safe in multi-developer workflows.
+ * working-copy disk and a remote disk (typically a DigitalOcean Space),
+ * copying only missing or outdated files. Day-to-day, apps point their
+ * disks at the remote and never pull anything; the pull direction exists
+ * to assemble a local working copy for media curation — a scratch area
+ * on a local disk, unrelated to any staging environment. Transfers are
+ * strictly additive: deletion belongs to the clean and delete-source
+ * commands, whose source-based semantics are safe in multi-developer
+ * workflows.
  */
 final class SyncResponsiveImages extends Command
 {
+    use TranslatesConsole;
+
     protected $signature = 'responsive-image-craft:sync
         {--push : Upload local files to the remote disk}
         {--pull : Download files from the remote disk to the local disk}
-        {--local-disk= : Local staging disk (default: the configured target disk)}
+        {--local-disk= : Local disk holding the working copy (default: the configured target disk)}
         {--remote-disk= : Remote disk (default: the configured remote disk)}
         {--variants-only : Synchronize only the generated variants directory}
         {--force : Transfer files even when they look up to date}
         {--dry-run : List the files that would be transferred without copying}
         {--engine= : Force the transfer engine: rclone or flysystem}';
 
-    protected $description = 'Synchronize media directories between the local staging disk and a remote disk';
+    protected $description = 'Synchronize media directories between a local working copy and a remote disk';
 
     private const string DIRECTION_PUSH = 'push';
 
@@ -46,14 +51,24 @@ final class SyncResponsiveImages extends Command
     public function handle(): int
     {
         if ($this->option('push') && $this->option('pull')) {
-            $this->error('Use either --push or --pull, not both.');
+            $this->error($this->t('sync.direction_conflict'));
 
             return self::FAILURE;
         }
 
-        $localDisk = $this->resolveDisk('local-disk', 'Which local disk holds the staging files?', PackageConfig::targetDisk());
-        $remoteDisk = $this->resolveDisk('remote-disk', 'Which remote disk should be synchronized?', PackageConfig::remoteDisk());
         $direction = $this->resolveDirection();
+        $localDisk = $this->resolveDisk(
+            'local-disk',
+            $direction === self::DIRECTION_PULL
+                ? $this->t('sync.local_disk_pull')
+                : $this->t('sync.local_disk_push'),
+            PackageConfig::targetDisk()
+        );
+        $remoteDisk = $this->resolveDisk(
+            'remote-disk',
+            $this->t('sync.remote_disk'),
+            PackageConfig::remoteDisk()
+        );
         $transport = $this->resolveTransport($localDisk, $remoteDisk);
 
         if ($transport === null) {
@@ -102,14 +117,13 @@ final class SyncResponsiveImages extends Command
         $destination = SyncListing::files($destinationDisk, $directory);
         $transfers = SyncDiff::transfers($source, $destination, (bool) $this->option('force'));
 
-        $this->info(
-            $pushing
-                ? "{$directory}: pushing [{$localDisk}] → [{$remoteDisk}]"
-                : "{$directory}: pulling [{$remoteDisk}] → [{$localDisk}]"
-        );
+        $this->info($this->t(
+            $pushing ? 'sync.pushing' : 'sync.pulling',
+            ['directory' => $directory, 'local' => $localDisk, 'remote' => $remoteDisk]
+        ));
 
         if ($transfers === []) {
-            $this->info('Everything is already up to date.');
+            $this->info($this->t('sync.up_to_date'));
 
             return self::SUCCESS;
         }
@@ -119,7 +133,7 @@ final class SyncResponsiveImages extends Command
                 $this->line("  - {$file}");
             }
 
-            $this->info(count($transfers).' files would be transferred.');
+            $this->info($this->tChoice('sync.would_transfer', count($transfers)));
 
             return self::SUCCESS;
         }
@@ -147,7 +161,7 @@ final class SyncResponsiveImages extends Command
 
         $progressBar->finish();
         $this->newLine(2);
-        $this->info(count($transfers).' files transferred.');
+        $this->info($this->tChoice('sync.transferred', count($transfers)));
 
         return self::SUCCESS;
     }
@@ -163,10 +177,10 @@ final class SyncResponsiveImages extends Command
         }
 
         $direction = $this->prompted(fn () => select(
-            label: 'Which direction should be synchronized?',
+            label: $this->t('sync.select_direction'),
             options: [
-                self::DIRECTION_PUSH => 'Push — upload local files to the remote disk',
-                self::DIRECTION_PULL => 'Pull — download remote files to the local disk',
+                self::DIRECTION_PUSH => $this->t('sync.direction_push'),
+                self::DIRECTION_PULL => $this->t('sync.direction_pull'),
             ],
             default: self::DIRECTION_PUSH,
         ));
@@ -179,7 +193,7 @@ final class SyncResponsiveImages extends Command
         $engine = $this->stringOption('engine');
 
         if ($engine === 'flysystem') {
-            $this->info('Using the flysystem engine.');
+            $this->info($this->t('sync.engine_flysystem'));
 
             return new FlysystemSyncTransport;
         }
@@ -188,24 +202,24 @@ final class SyncResponsiveImages extends Command
             $binary = RcloneSyncTransport::binaryPath(PackageConfig::rcloneBinary());
 
             if ($binary === null) {
-                $this->error('The rclone binary is not installed or not in PATH.');
+                $this->error($this->t('sync.rclone_missing'));
 
                 return null;
             }
 
             if (! RcloneSyncTransport::supports($localDisk, $remoteDisk)) {
-                $this->error('rclone requires one local disk and one s3 disk — falling back is not possible with --engine=rclone.');
+                $this->error($this->t('sync.rclone_requires_s3'));
 
                 return null;
             }
 
-            $this->info('Using the rclone engine.');
+            $this->info($this->t('sync.engine_rclone'));
 
             return new RcloneSyncTransport($binary);
         }
 
         if ($engine !== null) {
-            $this->error("Unknown engine [{$engine}] — use rclone or flysystem.");
+            $this->error($this->t('sync.unknown_engine', ['engine' => $engine]));
 
             return null;
         }
@@ -213,12 +227,12 @@ final class SyncResponsiveImages extends Command
         $binary = RcloneSyncTransport::binaryPath(PackageConfig::rcloneBinary());
 
         if ($binary !== null && RcloneSyncTransport::supports($localDisk, $remoteDisk)) {
-            $this->info('Using the rclone engine.');
+            $this->info($this->t('sync.engine_rclone'));
 
             return new RcloneSyncTransport($binary);
         }
 
-        $this->info('Using the flysystem engine.');
+        $this->info($this->t('sync.engine_flysystem'));
 
         return new FlysystemSyncTransport;
     }

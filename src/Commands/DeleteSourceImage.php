@@ -5,6 +5,7 @@ namespace Infernalmedia\ResponsiveImageCraft\Commands;
 use Closure;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
+use Infernalmedia\ResponsiveImageCraft\Commands\Concerns\TranslatesConsole;
 use Infernalmedia\ResponsiveImageCraft\ImageInfoFromString;
 use Infernalmedia\ResponsiveImageCraft\Support\DimensionsManifest;
 use Infernalmedia\ResponsiveImageCraft\Support\Disks;
@@ -26,6 +27,8 @@ use function Laravel\Prompts\text;
  */
 final class DeleteSourceImage extends Command
 {
+    use TranslatesConsole;
+
     protected $signature = 'responsive-image-craft:delete-source
         {path? : Source image path, relative to the source disk}
         {--source-disk= : Disk the source image lives on}
@@ -39,22 +42,22 @@ final class DeleteSourceImage extends Command
     {
         $sourceDisk = $this->resolveDisk(
             'source-disk',
-            'Which disk contains the source image?',
+            $this->t('prompts.source_disk_single'),
             PackageConfig::sourceDisk()
         );
         $targetDisk = $this->resolveDisk(
             'target-disk',
-            'Which disk contains the generated variants?',
+            $this->t('prompts.target_disk'),
             PackageConfig::targetDisk()
         );
 
         $path = $this->stringArgument('path') ?? $this->prompted(fn () => text(
-            label: 'Path to the source image on the source disk',
+            label: $this->t('delete.path_label'),
             required: true,
         ));
 
         if (! is_string($path) || trim($path) === '') {
-            $this->error('A source image path is required.');
+            $this->error($this->t('delete.path_required'));
 
             return self::FAILURE;
         }
@@ -62,7 +65,7 @@ final class DeleteSourceImage extends Command
         $image = new ImageInfoFromString($path, $sourceDisk);
 
         if (! $image->isSupportedFile()) {
-            $this->error("[{$image->getRelativePathname()}] is not a supported source image.");
+            $this->error($this->t('delete.not_supported', ['path' => $image->getRelativePathname()]));
 
             return self::FAILURE;
         }
@@ -72,7 +75,7 @@ final class DeleteSourceImage extends Command
         $manifest = DimensionsManifest::load(PackageConfig::dimensionsManifest());
 
         if ($targets === [] && $manifest->dimensions($baseKey) === null) {
-            $this->info("Nothing found for [{$image->getRelativePathname()}].");
+            $this->info($this->t('delete.nothing_found', ['path' => $image->getRelativePathname()]));
 
             return self::SUCCESS;
         }
@@ -82,17 +85,17 @@ final class DeleteSourceImage extends Command
         }
 
         if ($manifest->dimensions($baseKey) !== null) {
-            $this->line('dimensions manifest entry');
+            $this->line($this->t('delete.manifest_entry'));
         }
 
         if ($this->option('dry-run')) {
-            $this->info(count($targets).' files would be deleted.');
+            $this->info($this->tChoice('delete.would_delete', count($targets)));
 
             return self::SUCCESS;
         }
 
         if (! $this->confirmDeletion(count($targets))) {
-            $this->info('Aborted — nothing was deleted.');
+            $this->info($this->t('common.aborted'));
 
             return self::SUCCESS;
         }
@@ -110,7 +113,7 @@ final class DeleteSourceImage extends Command
             $manifest->save(PackageConfig::dimensionsManifest());
         }
 
-        $this->info(count($targets).' files deleted.');
+        $this->info($this->tChoice('delete.deleted', count($targets)));
 
         return self::SUCCESS;
     }
@@ -167,7 +170,7 @@ final class DeleteSourceImage extends Command
         }
 
         $confirmed = $this->prompted(fn () => confirm(
-            label: "Delete the source image and {$count} related files?",
+            label: $this->tChoice('delete.confirm', $count),
             default: false,
         ));
 

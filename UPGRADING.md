@@ -48,7 +48,8 @@ New options: `optimize` (set `false` to skip `spatie/image-optimizer` and its bi
 - `ric` — interactive hub: a menu routing to every command plus a configuration check (`ric {task}` jumps straight to one).
 - `responsive-images-dimensions.json` — committed dimensions manifest (`dimensions_manifest` config); lets remote-only topologies render `width`/`height`.
 - `ResponsiveImageCraft::mediaUrl($path)` — URL of a non-image file on the source disk.
-- New config keys: `remote_disk`, `rclone_binary`, `sync_directories`, `dimensions_manifest`.
+- Translated console output — `en` and `fr` ship under `responsive-image-craft::`; the app `locale` decides, or the `locale` config key pins one.
+- New config keys: `remote_disk`, `rclone_binary`, `sync_directories`, `dimensions_manifest`, `locale`.
 - Events: `ResponsiveImageGenerated`, `ResponsiveImageGenerationFailed`.
 - Component: `fetch-priority` attribute (`high`/`low`/`auto`).
 

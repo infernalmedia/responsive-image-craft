@@ -8,6 +8,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
+use Infernalmedia\ResponsiveImageCraft\Commands\Concerns\TranslatesConsole;
 use Infernalmedia\ResponsiveImageCraft\Events\ResponsiveImageGenerationFailed;
 use Infernalmedia\ResponsiveImageCraft\ImageInfoFromString;
 use Infernalmedia\ResponsiveImageCraft\Jobs\GenerateResponsiveImageJob;
@@ -25,6 +26,8 @@ use function Laravel\Prompts\text;
 
 final class GenerateResponsiveImages extends Command
 {
+    use TranslatesConsole;
+
     protected $signature = 'responsive-image-craft:generate
         {--source-disk= : Disk to scan for source images}
         {--relative-source-path= : Directory to scan on the source disk}
@@ -81,7 +84,7 @@ final class GenerateResponsiveImages extends Command
         $images = $this->collectImages($options);
 
         if ($images->isEmpty()) {
-            $this->warn('No supported image found.');
+            $this->warn($this->t('generate.none_found'));
 
             return self::SUCCESS;
         }
@@ -127,16 +130,17 @@ final class GenerateResponsiveImages extends Command
 
         $this->newLine(3);
         $this->info(
-            "{$this->generatedImages} responsive images generated successfully ".
-                "from {$this->treatedImages} images!"
+            $this->tChoice('generate.generated_count', $this->generatedImages).
+            ' '.
+            $this->tChoice('generate.treated_count', $this->treatedImages)
         );
 
         if ($this->skippedImages > 0) {
-            $this->info("{$this->skippedImages} images skipped (already generated — use --force to regenerate).");
+            $this->info($this->tChoice('generate.skipped', $this->skippedImages));
         }
 
         if ($this->imagesInError > 0) {
-            $this->warn("{$this->imagesInError} images have errors! See images-log.json on the target disk.");
+            $this->warn($this->tChoice('generate.errors', $this->imagesInError));
         }
 
         return $this->imagesInError > 0 ? self::FAILURE : self::SUCCESS;
@@ -194,7 +198,7 @@ final class GenerateResponsiveImages extends Command
             }
         }
 
-        $this->info("{$images->count()} images would be processed.");
+        $this->info($this->tChoice('generate.would_process', $images->count()));
 
         return self::SUCCESS;
     }
@@ -209,7 +213,7 @@ final class GenerateResponsiveImages extends Command
                 ->onQueue($queue);
         }
 
-        $this->info("{$images->count()} image generation jobs dispatched to the [{$queue}] queue.");
+        $this->info($this->tChoice('generate.dispatched', $images->count(), ['queue' => $queue]));
 
         return self::SUCCESS;
     }
@@ -234,11 +238,11 @@ final class GenerateResponsiveImages extends Command
         }
 
         $mode = $this->prompted(fn () => select(
-            label: 'How should the images be processed?',
+            label: $this->t('generate.select_mode'),
             options: [
-                self::MODE_PROCESS => 'Process them now',
-                self::MODE_DRY_RUN => 'Dry run — list the files that would be generated',
-                self::MODE_QUEUE => 'Dispatch one job per image to a queue',
+                self::MODE_PROCESS => $this->t('generate.mode_process'),
+                self::MODE_DRY_RUN => $this->t('generate.mode_dry_run'),
+                self::MODE_QUEUE => $this->t('generate.mode_queue'),
             ],
             default: self::MODE_PROCESS,
         ));
@@ -249,7 +253,7 @@ final class GenerateResponsiveImages extends Command
 
         if ($this->mode === self::MODE_QUEUE) {
             $queueName = $this->prompted(fn () => text(
-                label: 'Which queue should the jobs run on?',
+                label: $this->t('generate.queue_label'),
                 default: 'default',
                 required: true,
             ));
@@ -285,7 +289,7 @@ final class GenerateResponsiveImages extends Command
     private function resolveSourceDisk(GenerationOptions $options): string
     {
         $disk = $this->stringOption('source-disk') ?? $this->prompted(fn () => select(
-            label: 'Which disk contains the source images?',
+            label: $this->t('prompts.source_disk'),
             options: Disks::all($options->sourceDisk),
             default: $options->sourceDisk,
         ));
@@ -305,10 +309,10 @@ final class GenerateResponsiveImages extends Command
 
         return $this->prompted(function () {
             $scope = select(
-                label: 'What should be generated?',
+                label: $this->t('generate.select_scope'),
                 options: [
-                    'directory' => 'Every supported image in a directory',
-                    'file' => 'A single file',
+                    'directory' => $this->t('generate.scope_directory'),
+                    'file' => $this->t('generate.scope_file'),
                 ],
                 default: 'directory',
             );
@@ -318,7 +322,7 @@ final class GenerateResponsiveImages extends Command
             }
 
             $path = text(
-                label: 'Path to the image on the source disk',
+                label: $this->t('generate.path_label'),
                 placeholder: 'images/photo.jpg',
                 required: true,
             );
@@ -333,7 +337,7 @@ final class GenerateResponsiveImages extends Command
 
         if ($directory === null && $this->singlePath === null) {
             $directory = $this->prompted(fn () => text(
-                label: 'Which directory on the source disk should be scanned?',
+                label: $this->t('prompts.source_directory'),
                 default: $options->sourceDirectory,
             ));
         }
@@ -347,7 +351,7 @@ final class GenerateResponsiveImages extends Command
     private function resolveSizes(GenerationOptions $options): array
     {
         $sizes = $this->stringOption('sizes') ?? $this->prompted(fn () => text(
-            label: 'Widths to generate, comma-separated',
+            label: $this->t('generate.sizes_label'),
             default: implode(',', $options->sizes),
         ));
 
@@ -362,7 +366,7 @@ final class GenerateResponsiveImages extends Command
     private function resolveExtensions(GenerationOptions $options): array
     {
         $extensions = $this->stringOption('extensions') ?? $this->prompted(fn () => text(
-            label: 'Output formats to generate, comma-separated',
+            label: $this->t('generate.formats_label'),
             default: implode(',', $options->extensions),
         ));
 
@@ -378,7 +382,7 @@ final class GenerateResponsiveImages extends Command
         }
 
         return $this->prompted(fn () => confirm(
-            label: 'Regenerate variants that already exist on the target disk?',
+            label: $this->t('generate.force_label'),
             default: false,
         )) === true;
     }
