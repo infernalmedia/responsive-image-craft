@@ -60,6 +60,28 @@ it('pulls variants from the remote disk', function () {
     expect(Storage::disk('target')->get('img-responsive/photo@100.webp'))->toBe('variant');
 });
 
+it('defaults the working copy to the source disk when the target is remote', function () {
+    Storage::fake('public');
+    config()->set('filesystems.disks.target.driver', 's3');
+    putWithMtime('public', 'img_source/photo.jpg', 'source-file');
+
+    $this->artisan('responsive-image-craft:sync', ['--no-interaction' => true, '--push' => true])
+        ->assertSuccessful();
+
+    expect(Storage::disk('remote')->get('img_source/photo.jpg'))->toBe('source-file');
+});
+
+it('falls back to the source disk when no candidate is local', function () {
+    config()->set('responsive-image-craft.target_disk', 'missing-target');
+    config()->set('responsive-image-craft.source_disk', 'missing-source');
+
+    $this->artisan('responsive-image-craft:sync', [
+        '--no-interaction' => true,
+        '--push' => true,
+        '--engine' => 'rclone',
+    ])->assertFailed();
+});
+
 it('pushes the source directory and pulls it back by default', function () {
     putWithMtime('target', 'img_source/photo.jpg', 'source-local');
     putWithMtime('remote', 'img_source/other.jpg', 'source-remote');

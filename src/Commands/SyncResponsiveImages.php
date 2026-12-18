@@ -35,7 +35,7 @@ final class SyncResponsiveImages extends Command
     protected $signature = 'responsive-image-craft:sync
         {--push : Upload local files to the remote disk}
         {--pull : Download files from the remote disk to the local disk}
-        {--local-disk= : Local disk holding the working copy (default: the configured target disk)}
+        {--local-disk= : Local disk holding the working copy (default: the first local source/target disk)}
         {--remote-disk= : Remote disk (default: the configured remote disk)}
         {--variants-only : Synchronize only the generated variants directory}
         {--force : Transfer files even when they look up to date}
@@ -62,7 +62,7 @@ final class SyncResponsiveImages extends Command
             $direction === self::DIRECTION_PULL
                 ? $this->t('sync.local_disk_pull')
                 : $this->t('sync.local_disk_push'),
-            PackageConfig::targetDisk()
+            $this->defaultLocalDisk()
         );
         $remoteDisk = $this->resolveDisk(
             'remote-disk',
@@ -82,6 +82,22 @@ final class SyncResponsiveImages extends Command
         }
 
         return $exitCode === 0 ? self::SUCCESS : self::FAILURE;
+    }
+
+    /**
+     * Working-copy default: the first configured source/target disk
+     * backed by a local driver — a remote default would silently point
+     * the sync at itself in remote-first setups.
+     */
+    private function defaultLocalDisk(): string
+    {
+        foreach ([PackageConfig::targetDisk(), PackageConfig::sourceDisk()] as $disk) {
+            if (config("filesystems.disks.{$disk}.driver") === 'local') {
+                return $disk;
+            }
+        }
+
+        return PackageConfig::sourceDisk();
     }
 
     /**
