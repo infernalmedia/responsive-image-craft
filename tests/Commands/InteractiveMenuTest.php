@@ -97,7 +97,7 @@ it('offers to sync after a successful generation', function () use ($menu) {
         ->expectsQuestion('Widths to generate, comma-separated', '50')
         ->expectsQuestion('Output formats to generate, comma-separated', 'webp')
         ->expectsConfirmation('Regenerate variants that already exist on the target disk?', 'no')
-        ->expectsConfirmation('Push the generated files to the remote disk?', 'yes')
+        ->expectsConfirmation('Push the files to the remote disk?', 'yes')
         ->expectsChoice('Which local disk holds the working copy?', 'target', Disks::options())
         ->expectsChoice('Which remote disk should be synchronized?', 'remote', Disks::options('remote'))
         ->expectsChoice('What do you want to do?', 'quit', $menu)
@@ -143,7 +143,15 @@ it('does not offer to sync when declined', function () {
         ->expectsQuestion('Widths to generate, comma-separated', '50')
         ->expectsQuestion('Output formats to generate, comma-separated', 'webp')
         ->expectsConfirmation('Regenerate variants that already exist on the target disk?', 'no')
-        ->expectsConfirmation('Push the generated files to the remote disk?', 'no')
+        ->expectsConfirmation('Push the files to the remote disk?', 'no')
+        ->assertSuccessful();
+});
+
+it('warns in the check when source and target directories overlap', function () {
+    config()->set('responsive-image-craft.target_disk', 'public');
+
+    $this->artisan('ric', ['task' => 'check'])
+        ->expectsOutputToContain('overlap')
         ->assertSuccessful();
 });
 

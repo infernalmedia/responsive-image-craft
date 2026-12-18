@@ -13,6 +13,7 @@ use Infernalmedia\ResponsiveImageCraft\Events\ResponsiveImageGenerationFailed;
 use Infernalmedia\ResponsiveImageCraft\ImageInfoFromString;
 use Infernalmedia\ResponsiveImageCraft\Jobs\GenerateResponsiveImageJob;
 use Infernalmedia\ResponsiveImageCraft\Support\DimensionsManifest;
+use Infernalmedia\ResponsiveImageCraft\Support\Directories;
 use Infernalmedia\ResponsiveImageCraft\Support\Disks;
 use Infernalmedia\ResponsiveImageCraft\Support\GenerationOptions;
 use Infernalmedia\ResponsiveImageCraft\Support\ImageProcessor;
@@ -48,6 +49,8 @@ final class GenerateResponsiveImages extends Command
 
     private const string MODE_QUEUE = 'queue';
 
+    private const int LISTED_VIOLATIONS_LIMIT = 10;
+
     private string $mode = self::MODE_PROCESS;
 
     private ?string $queueName = null;
@@ -81,7 +84,20 @@ final class GenerateResponsiveImages extends Command
     {
         $this->resolveMode();
         $options = $this->resolveOptions();
-        $images = $this->collectImages($options);
+        $this->warnOnDirectoryOverlap($options);
+        $candidates = $this->collectCandidates($options);
+
+        $violations = $candidates
+            ->filter(fn (ImageInfoFromString $image) => $image->hasSpacerInFilename())
+            ->values();
+
+        if ($violations->isNotEmpty()) {
+            return $this->abortOnSpacerFilenames($violations);
+        }
+
+        $images = $candidates
+            ->filter(fn (ImageInfoFromString $image) => $image->isSupportedFile())
+            ->values();
 
         if ($images->isEmpty()) {
             $this->warn($this->t('generate.none_found'));
@@ -283,6 +299,49 @@ final class GenerateResponsiveImages extends Command
         return config('queue.default') !== 'sync';
     }
 
+    /**
+     * Warn when variants would land inside the scanned source tree on
+     * the same disk — legal (variants are skipped as sources) but a
+     * sign the directories should probably be separated.
+     */
+    private function warnOnDirectoryOverlap(GenerationOptions $options): void
+    {
+        if (! Directories::overlap(
+            $options->sourceDisk,
+            $this->scanDirectory ?? $options->sourceDirectory,
+            $options->targetDisk,
+            $options->targetDirectory
+        )) {
+            return;
+        }
+
+        $this->warn($this->t('generate.dirs_overlap'));
+    }
+
+    /**
+     * Filenames containing the spacer are ambiguous with generated
+     * variants — stop before anything is processed or dispatched.
+     *
+     * @param  Collection<int, ImageInfoFromString>  $violations
+     */
+    private function abortOnSpacerFilenames(Collection $violations): int
+    {
+        $this->error($this->t('generate.spacer_filenames', [
+            'spacer' => PackageConfig::filenameSpacer(),
+        ]));
+
+        foreach ($violations->take(self::LISTED_VIOLATIONS_LIMIT) as $image) {
+            $this->line("  - {$image->getRelativePathname()}");
+        }
+
+        $remaining = $violations->count() - self::LISTED_VIOLATIONS_LIMIT;
+        if ($remaining > 0) {
+            $this->line("  - {$this->t('generate.spacer_filenames_more', ['count' => $remaining])}");
+        }
+
+        return self::FAILURE;
+    }
+
     private function resolveOptions(): GenerationOptions
     {
         $options = GenerationOptions::fromConfig();
@@ -427,9 +486,12 @@ final class GenerateResponsiveImages extends Command
     }
 
     /**
+     * Every file found on the source disk, unfiltered — callers apply
+     * their own predicates (spacer guard, supported-file filter).
+     *
      * @return Collection<int, ImageInfoFromString>
      */
-    private function collectImages(GenerationOptions $options): Collection
+    private function collectCandidates(GenerationOptions $options): Collection
     {
         /** @var string[] $files */
         $files = $this->singlePath === null
@@ -438,7 +500,6 @@ final class GenerateResponsiveImages extends Command
 
         return collect($files)
             ->map(fn (string $file) => new ImageInfoFromString($file, $options->sourceDisk))
-            ->filter(fn (ImageInfoFromString $image) => $image->isSupportedFile())
             ->values();
     }
 

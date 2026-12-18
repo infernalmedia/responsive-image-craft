@@ -64,6 +64,24 @@ it('rejects ignored filenames', function () {
     expect((new ImageInfoFromString('images/favicon.png'))->isSupportedFile())->toBeFalse();
 });
 
+it('rejects generated variant filenames', function () {
+    expect((new ImageInfoFromString('images/photo@320.jpg'))->isSupportedFile())->toBeFalse()
+        ->and((new ImageInfoFromString('images/photo@320@640.jpg'))->isSupportedFile())->toBeFalse()
+        ->and((new ImageInfoFromString('sub/photo@1024.webp'))->isSupportedFile())->toBeFalse();
+});
+
+it('keeps lookalike filenames as sources', function () {
+    expect((new ImageInfoFromString('images/photo@2x.jpg'))->isSupportedFile())->toBeTrue()
+        ->and((new ImageInfoFromString('images/summer@2024-recap.jpg'))->isSupportedFile())->toBeTrue();
+});
+
+it('detects spacer characters in image filenames', function () {
+    expect((new ImageInfoFromString('images/photo@2x.jpg'))->hasSpacerInFilename())->toBeTrue()
+        ->and((new ImageInfoFromString('images/team@offsite.webp'))->hasSpacerInFilename())->toBeTrue()
+        ->and((new ImageInfoFromString('images/photo.jpg'))->hasSpacerInFilename())->toBeFalse()
+        ->and((new ImageInfoFromString('images/notes@todo.txt'))->hasSpacerInFilename())->toBeFalse();
+});
+
 it('filters output formats using skip rules', function () {
     $jpg = new ImageInfoFromString('images/photo.jpg');
     $png = new ImageInfoFromString('images/photo.png');

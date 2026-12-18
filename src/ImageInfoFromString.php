@@ -90,11 +90,28 @@ final class ImageInfoFromString
     }
 
     /**
-     * Whether the file is a supported, non-ignored image.
+     * Whether the file is a supported, non-ignored image. Generated
+     * variants are excluded: they must never be treated as sources, or
+     * a directory shared between sources and variants would produce
+     * variants of variants endlessly.
      */
     public function isSupportedFile(): bool
     {
-        return $this->isImage() && $this->isAcceptedExtension() && $this->isAcceptedFileName();
+        return $this->isImage()
+            && $this->isAcceptedExtension()
+            && $this->isAcceptedFileName()
+            && ! $this->isGeneratedVariant();
+    }
+
+    /**
+     * Whether the file is an image whose filename contains the spacer
+     * character. Such names are ambiguous with generated variants and
+     * must be renamed before a generation run.
+     */
+    public function hasSpacerInFilename(): bool
+    {
+        return $this->isImage()
+            && str_contains($this->getFilenameWithoutExtension(), PackageConfig::filenameSpacer());
     }
 
     /**
@@ -133,6 +150,18 @@ final class ImageInfoFromString
     private function isAcceptedFileName(): bool
     {
         return ! in_array($this->getFilenameWithoutExtension(), PackageConfig::ignoredFilenames());
+    }
+
+    /**
+     * Generated variants are named "{name}{spacer}{width}" — the spacer
+     * followed by digits at the end of the filename marks them.
+     */
+    private function isGeneratedVariant(): bool
+    {
+        return (bool) preg_match(
+            '/'.preg_quote(PackageConfig::filenameSpacer(), '/').'\d+$/',
+            $this->getFilenameWithoutExtension()
+        );
     }
 
     private function isImage(): bool

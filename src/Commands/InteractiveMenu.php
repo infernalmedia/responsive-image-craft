@@ -5,6 +5,7 @@ namespace Infernalmedia\ResponsiveImageCraft\Commands;
 use Closure;
 use Illuminate\Console\Command;
 use Infernalmedia\ResponsiveImageCraft\Commands\Concerns\TranslatesConsole;
+use Infernalmedia\ResponsiveImageCraft\Support\Directories;
 use Infernalmedia\ResponsiveImageCraft\Support\PackageConfig;
 use Infernalmedia\ResponsiveImageCraft\Support\RcloneSyncTransport;
 
@@ -128,6 +129,15 @@ final class InteractiveMenu extends Command
                 $this->t('menu.check.disk_has_url', ['key' => $key, 'disk' => $disk]),
                 $this->t('menu.check.disk_no_url', ['key' => $key, 'disk' => $disk]),
             ) && $ok;
+        }
+
+        if (Directories::overlap(
+            PackageConfig::sourceDisk(),
+            PackageConfig::sourceDirectory(),
+            PackageConfig::targetDisk(),
+            PackageConfig::targetDirectory()
+        )) {
+            $this->warn('  ! '.$this->t('menu.check.dirs_overlap'));
         }
 
         $manifest = PackageConfig::dimensionsManifest();

@@ -291,6 +291,53 @@ it('can generate a single file chosen interactively', function () {
     Storage::disk('target')->assertMissing('images/photo.jpg');
 });
 
+it('aborts when a source filename contains the spacer', function () {
+    $this->seedFixtureImage();
+    Storage::disk('public')->put('images/photo@2024.jpg', 'not-a-real-image');
+
+    $this->artisan('responsive-image-craft:generate', ['--no-interaction' => true])
+        ->expectsOutputToContain('photo@2024.jpg')
+        ->assertFailed();
+});
+
+it('aborts on a single file whose name contains the spacer', function () {
+    $this->seedFixtureImage();
+    Storage::disk('public')->put('images/photo@2x.jpg', 'x');
+
+    $this->artisan('responsive-image-craft:generate', [
+        '--no-interaction' => true,
+        '--path' => 'images/photo@2x.jpg',
+    ])->assertFailed();
+});
+
+it('lists at most ten offending files and counts the rest', function () {
+    $this->seedFixtureImage();
+    for ($i = 1; $i <= 11; $i++) {
+        Storage::disk('public')->put("images/bad@{$i}.jpg", 'x');
+    }
+
+    $this->artisan('responsive-image-craft:generate', ['--no-interaction' => true])
+        ->expectsOutputToContain('and 1 more')
+        ->assertFailed();
+});
+
+it('ignores non-image files containing the spacer', function () {
+    $this->seedFixtureImage();
+    Storage::disk('public')->put('images/notes@todo.txt', 'x');
+
+    $this->artisan('responsive-image-craft:generate', ['--no-interaction' => true])
+        ->assertSuccessful();
+});
+
+it('warns when source and target directories overlap on the same disk', function () {
+    $this->seedFixtureImage();
+    config()->set('responsive-image-craft.target_disk', 'public');
+
+    $this->artisan('responsive-image-craft:generate', ['--no-interaction' => true, '--dry-run' => true])
+        ->expectsOutputToContain('overlap')
+        ->assertSuccessful();
+});
+
 it('records the source dimensions in the manifest', function () {
     $this->seedFixtureImage();
 
