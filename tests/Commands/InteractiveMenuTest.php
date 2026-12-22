@@ -100,6 +100,7 @@ it('offers to sync after a successful generation', function () use ($menu) {
         ->expectsConfirmation('Push the files to the remote disk?', 'yes')
         ->expectsChoice('Which local disk holds the working copy?', 'target', Disks::options())
         ->expectsChoice('Which remote disk should be synchronized?', 'remote', Disks::options('remote'))
+        ->expectsConfirmation('Transfer these 4 files?', 'yes')
         ->expectsChoice('What do you want to do?', 'quit', $menu)
         ->assertSuccessful();
 

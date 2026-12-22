@@ -282,9 +282,48 @@ it('asks for the direction and disks interactively', function () {
         ])
         ->expectsChoice('Which local disk holds the working copy?', 'target', Disks::options())
         ->expectsChoice('Which remote disk should be synchronized?', 'remote', Disks::options('remote'))
+        ->expectsConfirmation('Transfer this file?', 'yes')
         ->assertSuccessful();
 
     expect(Storage::disk('remote')->get('img-responsive/photo@100.webp'))->toBe('variant');
+});
+
+it('confirms the total file count before transferring', function () {
+    putWithMtime('target', 'img-responsive/photo@100.webp', 'variant');
+    putWithMtime('target', 'img-responsive/photo@200.webp', 'variant-2');
+
+    $this->artisan('responsive-image-craft:sync', ['--push' => true])
+        ->expectsChoice('Which local disk holds the working copy?', 'target', Disks::options())
+        ->expectsChoice('Which remote disk should be synchronized?', 'remote', Disks::options('remote'))
+        ->expectsConfirmation('Transfer these 2 files?', 'yes')
+        ->assertSuccessful();
+
+    expect(Storage::disk('remote')->get('img-responsive/photo@200.webp'))->toBe('variant-2');
+});
+
+it('aborts without transferring when the confirmation is declined', function () {
+    putWithMtime('target', 'img-responsive/photo@100.webp', 'variant');
+
+    $this->artisan('responsive-image-craft:sync', ['--push' => true])
+        ->expectsChoice('Which local disk holds the working copy?', 'target', Disks::options())
+        ->expectsChoice('Which remote disk should be synchronized?', 'remote', Disks::options('remote'))
+        ->expectsConfirmation('Transfer this file?', 'no')
+        ->expectsOutputToContain('Aborted')
+        ->assertSuccessful();
+
+    Storage::disk('remote')->assertMissing('img-responsive/photo@100.webp');
+});
+
+it('does not ask for confirmation on --dry-run', function () {
+    putWithMtime('target', 'img-responsive/photo@100.webp', 'variant');
+
+    $this->artisan('responsive-image-craft:sync', ['--push' => true, '--dry-run' => true])
+        ->expectsChoice('Which local disk holds the working copy?', 'target', Disks::options())
+        ->expectsChoice('Which remote disk should be synchronized?', 'remote', Disks::options('remote'))
+        ->doesntExpectOutputToContain('Transfer this file')
+        ->assertSuccessful();
+
+    Storage::disk('remote')->assertMissing('img-responsive/photo@100.webp');
 });
 
 it('reports transfer failures without crashing', function () {

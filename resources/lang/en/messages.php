@@ -92,6 +92,8 @@ return [
         'pulling' => ':directory: pulling [:remote] → [:local]',
         'up_to_date' => 'Everything is already up to date.',
         'would_transfer' => '{1} 1 file would be transferred.|[2,*] :count files would be transferred.',
+        'confirm' => '{1} Transfer this file?|[2,*] Transfer these :count files?',
+        'aborted' => 'Aborted — nothing was transferred.',
         'transferred' => '{1} 1 file transferred.|[2,*] :count files transferred.',
         'engine_flysystem' => 'Using the flysystem engine.',
         'engine_rclone' => 'Using the rclone engine.',

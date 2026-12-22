@@ -93,6 +93,8 @@ return [
         'pulling' => ':directory : réception [:remote] → [:local]',
         'up_to_date' => 'Tout est déjà à jour.',
         'would_transfer' => '{1} 1 fichier serait transféré.|[2,*] :count fichiers seraient transférés.',
+        'confirm' => '{1} Transférer ce fichier ?|[2,*] Transférer ces :count fichiers ?',
+        'aborted' => 'Abandonné — rien n’a été transféré.',
         'transferred' => '{1} 1 fichier transféré.|[2,*] :count fichiers transférés.',
         'engine_flysystem' => 'Utilisation du moteur flysystem.',
         'engine_rclone' => 'Utilisation du moteur rclone.',

@@ -14,6 +14,7 @@ use Infernalmedia\ResponsiveImageCraft\Support\SyncListing;
 use Infernalmedia\ResponsiveImageCraft\Support\SyncTransport;
 use Throwable;
 
+use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\select;
 
 /**
@@ -75,10 +76,36 @@ final class SyncResponsiveImages extends Command
             return self::FAILURE;
         }
 
-        $exitCode = self::SUCCESS;
+        $pushing = $direction === self::DIRECTION_PUSH;
+        $plans = [];
 
         foreach ($this->directories() as $directory) {
-            $exitCode |= $this->syncDirectory($transport, $localDisk, $remoteDisk, $direction, $directory);
+            $plan = $this->planDirectory($pushing, $localDisk, $remoteDisk, $directory);
+
+            if ($plan !== null) {
+                $plans[] = $plan;
+            }
+        }
+
+        if ($this->option('dry-run')) {
+            return self::SUCCESS;
+        }
+
+        $total = array_sum(array_map(
+            fn (array $plan) => count($plan['transfers']),
+            $plans
+        ));
+
+        if ($total > 0 && ! $this->confirmTransfer($total)) {
+            $this->info($this->t('sync.aborted'));
+
+            return self::SUCCESS;
+        }
+
+        $exitCode = self::SUCCESS;
+
+        foreach ($plans as $plan) {
+            $exitCode |= $this->transferDirectory($transport, $plan);
         }
 
         return $exitCode === 0 ? self::SUCCESS : self::FAILURE;
@@ -118,20 +145,26 @@ final class SyncResponsiveImages extends Command
         return array_values(array_unique($directories));
     }
 
-    private function syncDirectory(
-        SyncTransport $transport,
+    /**
+     * Diff one synchronized directory and print what was found. Returns
+     * the transfer plan when files need copying — null on dry-run or
+     * when the directory is already up to date.
+     *
+     * @return array{sourceDisk: string, destinationDisk: string, directory: string, transfers: string[]}|null
+     */
+    private function planDirectory(
+        bool $pushing,
         string $localDisk,
         string $remoteDisk,
-        string $direction,
         string $directory
-    ): int {
-        $pushing = $direction === self::DIRECTION_PUSH;
-
+    ): ?array {
         [$sourceDisk, $destinationDisk] = $pushing ? [$localDisk, $remoteDisk] : [$remoteDisk, $localDisk];
 
-        $source = SyncListing::files($sourceDisk, $directory);
-        $destination = SyncListing::files($destinationDisk, $directory);
-        $transfers = SyncDiff::transfers($source, $destination, (bool) $this->option('force'));
+        $transfers = SyncDiff::transfers(
+            SyncListing::files($sourceDisk, $directory),
+            SyncListing::files($destinationDisk, $directory),
+            (bool) $this->option('force')
+        );
 
         $this->info($this->t(
             $pushing ? 'sync.pushing' : 'sync.pulling',
@@ -141,7 +174,7 @@ final class SyncResponsiveImages extends Command
         if ($transfers === []) {
             $this->info($this->t('sync.up_to_date'));
 
-            return self::SUCCESS;
+            return null;
         }
 
         if ($this->option('dry-run')) {
@@ -151,19 +184,27 @@ final class SyncResponsiveImages extends Command
 
             $this->info($this->tChoice('sync.would_transfer', count($transfers)));
 
-            return self::SUCCESS;
+            return null;
         }
 
-        $progressBar = $this->output->createProgressBar(count($transfers));
+        return compact('sourceDisk', 'destinationDisk', 'directory', 'transfers');
+    }
+
+    /**
+     * @param  array{sourceDisk: string, destinationDisk: string, directory: string, transfers: string[]}  $plan
+     */
+    private function transferDirectory(SyncTransport $transport, array $plan): int
+    {
+        $progressBar = $this->output->createProgressBar(count($plan['transfers']));
         $progressBar->start();
 
         try {
             $transport->transfer(
-                $sourceDisk,
-                $directory,
-                $destinationDisk,
-                $directory,
-                $transfers,
+                $plan['sourceDisk'],
+                $plan['directory'],
+                $plan['destinationDisk'],
+                $plan['directory'],
+                $plan['transfers'],
                 function (string $file) use ($progressBar): void {
                     $progressBar->advance();
                 }
@@ -177,9 +218,21 @@ final class SyncResponsiveImages extends Command
 
         $progressBar->finish();
         $this->newLine(2);
-        $this->info($this->tChoice('sync.transferred', count($transfers)));
+        $this->info($this->tChoice('sync.transferred', count($plan['transfers'])));
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Recap and ask before transferring when interactive; proceed
+     * otherwise.
+     */
+    private function confirmTransfer(int $count): bool
+    {
+        return $this->prompted(fn () => confirm(
+            label: $this->tChoice('sync.confirm', $count),
+            default: false,
+        )) ?? true;
     }
 
     private function resolveDirection(): string
