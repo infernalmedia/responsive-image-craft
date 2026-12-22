@@ -12,6 +12,7 @@ use Infernalmedia\ResponsiveImageCraft\Support\Disks;
 use Infernalmedia\ResponsiveImageCraft\Support\GenerationOptions;
 use Infernalmedia\ResponsiveImageCraft\Support\ImageProcessor;
 use Infernalmedia\ResponsiveImageCraft\Support\PackageConfig;
+use Infernalmedia\ResponsiveImageCraft\Support\Paths;
 use Throwable;
 
 use function Laravel\Prompts\confirm;
@@ -58,6 +59,12 @@ final class DeleteSourceImage extends Command
 
         if (! is_string($path) || trim($path) === '') {
             $this->error($this->t('delete.path_required'));
+
+            return self::FAILURE;
+        }
+
+        if (! Paths::isContained($path)) {
+            $this->error($this->t('common.invalid_path', ['path' => $path]));
 
             return self::FAILURE;
         }

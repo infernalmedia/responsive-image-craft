@@ -34,6 +34,22 @@ it('lists stale files without deleting on --dry-run', function () {
     Storage::disk('target')->assertExists('images/gone@100.jpg');
 });
 
+it('rejects directories escaping the disk', function () {
+    $this->artisan('responsive-image-craft:clean', [
+        '--no-interaction' => true,
+        '--relative-source-path' => '../outside',
+    ])
+        ->expectsOutputToContain('must stay inside')
+        ->assertFailed();
+
+    $this->artisan('responsive-image-craft:clean', [
+        '--no-interaction' => true,
+        '--target-directory' => '../outside',
+    ])
+        ->expectsOutputToContain('must stay inside')
+        ->assertFailed();
+});
+
 it('reports when nothing is stale', function () {
     Storage::disk('target')->put('images/photo@50.jpg', 'x');
 

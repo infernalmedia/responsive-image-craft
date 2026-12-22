@@ -10,6 +10,7 @@ use Infernalmedia\ResponsiveImageCraft\ImageInfoFromString;
 use Infernalmedia\ResponsiveImageCraft\Support\DimensionsManifest;
 use Infernalmedia\ResponsiveImageCraft\Support\Disks;
 use Infernalmedia\ResponsiveImageCraft\Support\PackageConfig;
+use Infernalmedia\ResponsiveImageCraft\Support\Paths;
 
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\select;
@@ -69,6 +70,14 @@ final class CleanResponsiveImages extends Command
             $this->t('prompts.target_directory'),
             PackageConfig::targetDirectory()
         );
+
+        foreach ([$sourceDirectory, $targetDirectory] as $path) {
+            if (! Paths::isContained($path)) {
+                $this->error($this->t('common.invalid_path', ['path' => $path]));
+
+                return self::FAILURE;
+            }
+        }
 
         $sourceKeys = $this->sourceKeys($sourceDisk, $sourceDirectory);
         $formats = array_unique(array_merge(

@@ -15,6 +15,7 @@ return [
 
     'common' => [
         'aborted' => 'Abandonné — rien n’a été supprimé.',
+        'invalid_path' => 'Le chemin [:path] doit rester à l’intérieur du disque.',
         'yes' => 'oui',
         'no' => 'non',
     ],

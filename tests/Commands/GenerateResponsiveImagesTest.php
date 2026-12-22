@@ -36,6 +36,24 @@ it('writes the images-log.json report', function () {
         ->and($log['generated'])->toHaveKey('images/photo.jpg');
 });
 
+it('rejects a --path escaping the disk', function () {
+    $this->artisan('responsive-image-craft:generate', [
+        '--no-interaction' => true,
+        '--path' => '../outside.jpg',
+    ])
+        ->expectsOutputToContain('must stay inside')
+        ->assertFailed();
+});
+
+it('rejects a --relative-source-path escaping the disk', function () {
+    $this->artisan('responsive-image-craft:generate', [
+        '--no-interaction' => true,
+        '--relative-source-path' => '../outside',
+    ])
+        ->expectsOutputToContain('must stay inside')
+        ->assertFailed();
+});
+
 it('succeeds with a warning when no image is found', function () {
     Storage::fake('empty-public');
     config()->set('filesystems.disks.empty-public', [

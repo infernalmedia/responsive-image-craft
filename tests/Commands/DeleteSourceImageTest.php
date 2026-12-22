@@ -110,6 +110,15 @@ it('deletes even without a manifest entry', function () {
     Storage::disk('public')->assertMissing('images/photo.jpg');
 });
 
+it('rejects a path escaping the disk', function () {
+    $this->artisan('responsive-image-craft:delete-source', [
+        'path' => '../secret.jpg',
+        '--no-interaction' => true,
+    ])
+        ->expectsOutputToContain('must stay inside')
+        ->assertFailed();
+});
+
 it('reports when nothing is found for the path', function () {
     $this->artisan('responsive-image-craft:delete-source', [
         'path' => 'images/missing.jpg',

@@ -14,6 +14,7 @@ return [
 
     'common' => [
         'aborted' => 'Aborted — nothing was deleted.',
+        'invalid_path' => 'The path [:path] must stay inside its disk.',
         'yes' => 'yes',
         'no' => 'no',
     ],

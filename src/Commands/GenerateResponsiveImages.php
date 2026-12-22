@@ -18,6 +18,7 @@ use Infernalmedia\ResponsiveImageCraft\Support\Disks;
 use Infernalmedia\ResponsiveImageCraft\Support\GenerationOptions;
 use Infernalmedia\ResponsiveImageCraft\Support\ImageProcessor;
 use Infernalmedia\ResponsiveImageCraft\Support\PackageConfig;
+use Infernalmedia\ResponsiveImageCraft\Support\Paths;
 use Spatie\TemporaryDirectory\TemporaryDirectory;
 use Throwable;
 
@@ -84,6 +85,15 @@ final class GenerateResponsiveImages extends Command
     {
         $this->resolveMode();
         $options = $this->resolveOptions();
+
+        foreach (array_filter([$this->singlePath, $this->scanDirectory]) as $path) {
+            if (! Paths::isContained($path)) {
+                $this->error($this->t('common.invalid_path', ['path' => $path]));
+
+                return self::FAILURE;
+            }
+        }
+
         $this->warnOnDirectoryOverlap($options);
         $candidates = $this->collectCandidates($options);
 
