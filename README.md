@@ -194,7 +194,7 @@ php artisan responsive-image-craft:sync --push --dry-run
 | `--dry-run`         | List the files that would be transferred without copying       |
 | `--engine=`         | Force the transfer engine: `rclone` or `flysystem`             |
 
-Transfers are **strictly additive** — sync never deletes. For a local↔S3 pair, an installed `rclone` binary is auto-detected and used (much faster than Flysystem streaming); credentials reach it through `RCLONE_CONFIG_*` env vars, never on the command line. Use `--engine=flysystem` to force the fallback — the command announces which engine runs (`Using the rclone/flysystem engine.`).
+Run interactively and the command recaps how many files will move, then asks for confirmation before copying. Transfers are **strictly additive** — sync never deletes. For a local↔S3 pair, an installed `rclone` binary is auto-detected and used (much faster than Flysystem streaming); credentials reach it through `RCLONE_CONFIG_*` env vars, never on the command line. Use `--engine=flysystem` to force the fallback — the command announces which engine runs (`Using the rclone/flysystem engine.`).
 
 > **Known limitation:** a file counts as "changed" when its size differs or its `mtime` is newer than the remote copy. Replacing a file with a *same-sized* one whose `mtime` is not newer — e.g. restored from a backup with `cp -p` — is silently skipped. Run with `--force` (or `touch` the file) to push it. A `--checksum` mode would close the gap but costs one hash per file per run — not planned unless a real workflow needs it.
 

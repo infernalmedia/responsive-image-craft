@@ -38,7 +38,7 @@ Both prefix with the **target** disk `url` when `enabled` (source disk otherwise
 | `php artisan ric` | Interactive hub — menu routing to every command plus a config check (`ric {task}` jumps straight to one). |
 | `responsive-image-craft:generate` | Generate variants for every source image (`--path`, `--sizes`, `--extensions`, `--force`, `--dry-run`, `--queue`). |
 | `responsive-image-craft:clean` | Delete stale variants: orphaned sources OR config-mismatched sizes/formats. Foreign extensions untouched. Prunes manifest entries (`--dry-run`). |
-| `responsive-image-craft:sync` | Additive local↔remote sync of media + variant dirs (`--push`/`--pull`, `--variants-only`, `--dry-run`, `--engine=rclone\|flysystem`). |
+| `responsive-image-craft:sync` | Additive local↔remote sync of media + variant dirs (`--push`/`--pull`, `--variants-only`, `--dry-run`, `--engine=rclone\|flysystem`); recaps the count and confirms before transferring interactively. |
 | `responsive-image-craft:delete-source {path}` | Delete a source image, all its variants and its manifest entry (`--dry-run`, `--force`). |
 
 All commands prompt for missing values interactively; `--no-interaction` disables prompting for CI/scripts.
@@ -62,3 +62,4 @@ Typical production setup: `source_disk` and `target_disk` point at an S3-compati
 - Variants are named `filename{filename_spacer}{width}.{ext}` (`@` by default) — the spacer is shared with the SCSS `$filenameSpacer`.
 - `images-log.json` on the target disk records the last generation summary; don't rely on it for logic.
 - `clean` never touches files whose extension isn't a configured input/output format — safe on shared buckets.
+- User-supplied paths must stay inside their disk — traversal (`..`) and absolute paths are rejected.

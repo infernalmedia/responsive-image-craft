@@ -22,6 +22,7 @@ src/
   Support/LegacyConfig.php                  0.x config key → v1 key fallback
   Support/DiskUrlResolver.php               Disk url + local-driver helpers
   Support/Disks.php                         Configured disk names for prompts
+  Support/Paths.php                         User-path containment (traversal rejection)
   Support/SourceImageResolver.php           Local path or remote → temp copy
   Support/GenerationOptions.php             Normalized generation settings
   Support/SrcsetGenerator.php               Variant names, urls and srcset
@@ -44,6 +45,20 @@ tests/                                      Pest tests (Orchestra Testbench)
 ```
 
 The package has four pillars: **generation** (Artisan command + `ImageProcessor`), **rendering** (Blade component + dimensions manifest), **CSS variables + SCSS** (facade and publishable assets) and **synchronization** (`sync` command over a transport, `clean`/`delete-source` for removals).
+
+## Intended user
+
+The console UX targets an occasional operator — a developer or integrator who manages a site's media a few times a year, is not assumed to know the disk topology or the option flags, and may work in French. That shapes every command the same way: prompts for missing values (any option skips its own prompt, `--no-interaction` disables them all), disk pickers that show where each disk points, `--dry-run` previews, listing-and-confirm with the default on *no* before anything destructive, translated en/fr strings and plain "working copy" vocabulary. `ric` adds a guided menu, a configuration check and a post-generation push offer on top.
+
+## Security model
+
+- Credentials never reach argv: the s3 disk is described to rclone through `RCLONE_CONFIG_*` environment variables — process lists are readable.
+- No shell anywhere: `Process::start`/`run` receive argument arrays; the binary lookup escapes its input.
+- `sync` is strictly additive — it can never delete remote data; removals go through `clean`/`delete-source`, whose source-based semantics stay safe in multi-developer workflows, and `clean` never touches extensions it does not recognize (shared-bucket safe).
+- Destructive commands list their targets and require interactive confirmation (default: no); `--dry-run` is the non-destructive preview and non-interactive runs proceed for CI.
+- User-supplied paths (`--path`, `delete-source {path}`, scanned directories) must stay inside their disk — `Support/Paths` rejects traversal segments, absolute paths and drive prefixes.
+- `img-attributes` renders raw by design: it is trusted developer input, treat it as such.
+- The dimensions manifest is a committed artifact: `load` is defensive (corrupt → empty manifest, entries validated) and writes are sorted one entry per line so merges stay trivial.
 
 ## 1. Generation — `responsive-image-craft:generate`
 
@@ -83,7 +98,8 @@ Topology assumption: production disks are remote-first (sources and variants on 
 - Directories synced: `source_directory` + `sync_directories` (the "media directories") and `target_directory`; `--variants-only` restricts to the variants directory.
 - `SyncListing` enumerates files with size+mtime, `SyncDiff::transfers()` selects missing or newer files (`--force` overrides). **Additive only** — deletions go through `clean`/`delete-source` because their source-based semantics are safe in multi-developer workflows.
     - The comparison is *strictly newer* `mtime` on purpose: after a push, the remote copy's `mtime` is the upload time (newer than the local file's), so `!=` would re-push everything every run. Trade-off accepted: a same-sized replacement carrying an older `mtime` (restored backup) is skipped — `--force` is the documented escape hatch, a `--checksum` mode is a known non-goal.
-- Transports: `FlysystemSyncTransport` streams through Laravel disks (any pair); `RcloneSyncTransport` shells out to `rclone copy` for local↔s3 pairs — auto-detected when the `rclone_binary` exists and the pair qualifies, overridable via `--engine`. S3 credentials are passed to rclone as `RCLONE_CONFIG_*` environment variables — never on argv (process lists are readable).
+- Interactive runs recap the total transfer count and ask for confirmation before copying; `--dry-run` lists files without prompting and non-interactive runs proceed directly.
+- Transports: `FlysystemSyncTransport` streams through Laravel disks (any pair); `RcloneSyncTransport` shells out to `rclone copy` for local↔s3 pairs — auto-detected when the `rclone_binary` exists and the pair qualifies, overridable via `--engine`. S3 credentials are passed to rclone as `RCLONE_CONFIG_*` environment variables — never on argv (process lists are readable). Per-file progress is parsed live from rclone's `-v` output.
 - The command itself never writes the manifest — it only moves bytes; dimensions require decoding the image, which only generation does.
 
 ## 1d. Interactive hub — `ric`

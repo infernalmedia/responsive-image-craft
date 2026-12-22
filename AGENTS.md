@@ -42,11 +42,13 @@ There is no frontend build step: `resources/js` and `resources/scss` are publish
 - `responsive-images-dimensions.json` (key `dimensions_manifest`) is a committed lock-file-style manifest feeding `width`/`height` at render time — keep its format sorted, one entry per line, so `git merge` stays clean. Written by generate/job only; `sync` never touches it, `clean`/`delete-source` prune it.
 - `sync` is strictly additive and covers `source_directory` + `sync_directories` + `target_directory`; deletions belong to `clean`/`delete-source`. Rclone credentials travel via `RCLONE_CONFIG_*` env vars — never argv.
 - User-facing console strings live in `resources/lang/{en,fr}/messages.php` under the `responsive-image-craft::messages.*` namespace — both locales ship and must stay in sync. Commands reach them through `Concerns/TranslatesConsole` (`$this->t()`/`$this->tChoice()`), which resolves the `locale` config key with the app locale as fallback. Countable messages use `trans_choice` pluralization; command signatures, `$description`s, disk names, paths and config keys stay English. The sync command calls the local scratch area a "working copy" — never "staging" (it is not a staging environment).
+- The console UX targets an occasional, non-expert operator — `PERSONA.md` details the persona but is gitignored, so it may be absent. Commands prompt for missing values, destructive actions list their targets and confirm with the default on *no*, and `--dry-run` previews everything mutating. Keep new commands consistent with that persona.
+- Security baseline: rclone credentials only through `RCLONE_CONFIG_*` env vars (never argv), `sync` stays strictly additive (no remote deletions ever), and user-supplied paths must stay inside their disk via `Support/Paths::isContained`.
 - `composer test` must stay at 100% line coverage (Pest `--coverage`).
 
 ## Repository layout
 
-- `src/` — service provider, `Commands/` (generate + clean + sync + delete-source + `ric` interactive hub), `Jobs/`, `Support/` (PackageConfig, LegacyConfig, DiskUrlResolver, Disks, SourceImageResolver, GenerationOptions, SrcsetGenerator, ImageProcessor, DimensionsManifest, SyncListing/SyncDiff/SyncTransport + flysystem/rclone transports), `Events/`, core class, `ImageInfoFromString`, view component, facade, exception
+- `src/` — service provider, `Commands/` (generate + clean + sync + delete-source + `ric` interactive hub), `Jobs/`, `Support/` (PackageConfig, LegacyConfig, DiskUrlResolver, Disks, Paths, SourceImageResolver, GenerationOptions, SrcsetGenerator, ImageProcessor, DimensionsManifest, SyncListing/SyncDiff/SyncTransport + flysystem/rclone transports), `Events/`, core class, `ImageInfoFromString`, view component, facade, exception
 - `config/responsive-image-craft.php` — package configuration
 - `resources/views/` — Blade component template
 - `resources/scss/` — publishable mixins and helper functions

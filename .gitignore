@@ -1,5 +1,6 @@
 .idea
 .phpunit.cache
+PERSONA.md
 build
 composer.lock
 coverage
