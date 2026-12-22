@@ -25,6 +25,7 @@ return [
         'target_disk' => 'Which disk contains the generated variants?',
         'source_directory' => 'Which directory on the source disk should be scanned?',
         'target_directory' => 'Which directory on the target disk should be scanned?',
+        'on_disk' => 'on :disk',
     ],
 
     'menu' => [

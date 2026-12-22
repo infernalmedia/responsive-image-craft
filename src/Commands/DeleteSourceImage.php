@@ -55,6 +55,7 @@ final class DeleteSourceImage extends Command
         $path = $this->stringArgument('path') ?? $this->prompted(fn () => text(
             label: $this->t('delete.path_label'),
             required: true,
+            hint: $this->t('prompts.on_disk', ['disk' => Disks::describe($sourceDisk)]),
         ));
 
         if (! is_string($path) || trim($path) === '') {

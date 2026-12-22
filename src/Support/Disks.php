@@ -36,11 +36,22 @@ final class Disks
         $options = [];
 
         foreach (self::all(...$include) as $disk) {
-            $location = self::location($disk);
-            $options[$disk] = $location === null ? $disk : "{$disk} ({$location})";
+            $options[$disk] = self::describe($disk);
         }
 
         return $options;
+    }
+
+    /**
+     * "name (location)" label of a single disk — select options and
+     * muted prompt hints share this vocabulary so the operator can
+     * recognize the disk they just picked.
+     */
+    public static function describe(string $disk): string
+    {
+        $location = self::location($disk);
+
+        return $location === null ? $disk : "{$disk} ({$location})";
     }
 
     /**

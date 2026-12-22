@@ -63,12 +63,14 @@ final class CleanResponsiveImages extends Command
         $sourceDirectory = $this->resolveDirectory(
             'relative-source-path',
             $this->t('prompts.source_directory'),
-            PackageConfig::sourceDirectory()
+            PackageConfig::sourceDirectory(),
+            $sourceDisk
         );
         $targetDirectory = $this->resolveDirectory(
             'target-directory',
             $this->t('prompts.target_directory'),
-            PackageConfig::targetDirectory()
+            PackageConfig::targetDirectory(),
+            $targetDisk
         );
 
         foreach ([$sourceDirectory, $targetDirectory] as $path) {
@@ -164,11 +166,12 @@ final class CleanResponsiveImages extends Command
         return is_string($disk) && $disk !== '' ? $disk : $default;
     }
 
-    private function resolveDirectory(string $option, string $label, string $default): string
+    private function resolveDirectory(string $option, string $label, string $default, string $disk): string
     {
         $directory = $this->stringOption($option) ?? $this->prompted(fn () => text(
             label: $label,
             default: $default,
+            hint: $this->t('prompts.on_disk', ['disk' => Disks::describe($disk)]),
         ));
 
         return is_string($directory) && $directory !== '' ? $directory : $default;

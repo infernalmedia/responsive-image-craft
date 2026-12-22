@@ -26,6 +26,7 @@ return [
         'target_disk' => 'Quel disque contient les variantes générées ?',
         'source_directory' => 'Quel répertoire du disque source faut-il analyser ?',
         'target_directory' => 'Quel répertoire du disque cible faut-il analyser ?',
+        'on_disk' => 'sur :disk',
     ],
 
     'menu' => [

@@ -31,3 +31,15 @@ it('leaves the label bare when the disk exposes no location', function () {
 
     expect(Disks::options()['empty'])->toBe('empty');
 });
+
+it('describes a disk as name and location for prompt hints', function () {
+    config()->set('filesystems.disks.scratch', [
+        'driver' => 'local',
+        'root' => '/tmp/scratch',
+    ]);
+    config()->set('filesystems.disks.empty', ['driver' => 's3']);
+
+    expect(Disks::describe('scratch'))->toBe('scratch (/tmp/scratch)')
+        ->and(Disks::describe('empty'))->toBe('empty')
+        ->and(Disks::describe('unconfigured'))->toBe('unconfigured');
+});

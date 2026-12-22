@@ -357,8 +357,8 @@ final class GenerateResponsiveImages extends Command
         $options = GenerationOptions::fromConfig();
 
         $sourceDisk = $this->resolveSourceDisk($options);
-        $this->singlePath = $this->resolvePath();
-        $this->scanDirectory = $this->resolveSourceDirectory($options);
+        $this->singlePath = $this->resolvePath($sourceDisk);
+        $this->scanDirectory = $this->resolveSourceDirectory($options, $sourceDisk);
 
         return new GenerationOptions(
             sourceDisk: $sourceDisk,
@@ -385,7 +385,7 @@ final class GenerateResponsiveImages extends Command
         return is_string($disk) && $disk !== '' ? $disk : $options->sourceDisk;
     }
 
-    private function resolvePath(): ?string
+    private function resolvePath(string $sourceDisk): ?string
     {
         if ($path = $this->stringOption('path')) {
             return $path;
@@ -395,7 +395,7 @@ final class GenerateResponsiveImages extends Command
             return null;
         }
 
-        return $this->prompted(function () {
+        return $this->prompted(function () use ($sourceDisk) {
             $scope = select(
                 label: $this->t('generate.select_scope'),
                 options: [
@@ -413,13 +413,14 @@ final class GenerateResponsiveImages extends Command
                 label: $this->t('generate.path_label'),
                 placeholder: 'images/photo.jpg',
                 required: true,
+                hint: $this->t('prompts.on_disk', ['disk' => Disks::describe($sourceDisk)]),
             );
 
             return $path === '' ? null : $path;
         });
     }
 
-    private function resolveSourceDirectory(GenerationOptions $options): string
+    private function resolveSourceDirectory(GenerationOptions $options, string $sourceDisk): string
     {
         $directory = $this->stringOption('relative-source-path');
 
@@ -427,6 +428,7 @@ final class GenerateResponsiveImages extends Command
             $directory = $this->prompted(fn () => text(
                 label: $this->t('prompts.source_directory'),
                 default: $options->sourceDirectory,
+                hint: $this->t('prompts.on_disk', ['disk' => Disks::describe($sourceDisk)]),
             ));
         }
 
