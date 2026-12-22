@@ -13,6 +13,9 @@ use Spatie\TemporaryDirectory\TemporaryDirectory;
  * skipping and retries. Used when rclone is installed, one disk is a local
  * driver and the other an s3 driver — the remote is described through
  * RCLONE_CONFIG_* environment variables so credentials never hit argv.
+ * Progress is live: each file's afterFile callback fires as soon as its
+ * "Copied" line shows up in the rclone output, with unannounced files
+ * reported once the run completes.
  */
 final class RcloneSyncTransport implements SyncTransport
 {
@@ -60,6 +63,8 @@ final class RcloneSyncTransport implements SyncTransport
 
         $s3Disk = $this->s3Disk($sourceDisk, $destinationDisk);
         $temporaryDirectory = (new TemporaryDirectory)->create();
+        $reported = [];
+        $buffer = '';
 
         try {
             $filesFrom = $temporaryDirectory->path('files.txt');
@@ -67,7 +72,7 @@ final class RcloneSyncTransport implements SyncTransport
 
             $result = Process::env(self::remoteEnv((array) config("filesystems.disks.{$s3Disk}")))
                 ->timeout(3600)
-                ->run([
+                ->start([
                     $this->binary,
                     'copy',
                     $this->spec($sourceDisk, $sourceDirectory, $s3Disk),
@@ -80,7 +85,20 @@ final class RcloneSyncTransport implements SyncTransport
                     '8',
                     '--stats-one-line',
                     '-v',
-                ]);
+                ], function (string $type, string $output) use (&$buffer, &$reported, $files, $afterFile): void {
+                    $buffer .= $output;
+
+                    while (($end = strpos($buffer, "\n")) !== false) {
+                        $file = self::copiedFile(substr($buffer, 0, $end));
+                        $buffer = substr($buffer, $end + 1);
+
+                        if ($file !== null && in_array($file, $files, true) && ! isset($reported[$file])) {
+                            $reported[$file] = true;
+                            $afterFile?->__invoke($file);
+                        }
+                    }
+                })
+                ->wait();
 
             if ($result->failed()) {
                 throw new RuntimeException(
@@ -93,9 +111,24 @@ final class RcloneSyncTransport implements SyncTransport
 
         if ($afterFile !== null) {
             foreach ($files as $file) {
-                $afterFile($file);
+                if (! isset($reported[$file])) {
+                    $afterFile($file);
+                }
             }
         }
+    }
+
+    /**
+     * The file a verbose rclone output line reports as copied
+     * ("INFO  : name: Copied (new)"), or null for any other line.
+     */
+    public static function copiedFile(string $line): ?string
+    {
+        if (preg_match('/INFO\s+:\s+(.+?):\s*Copied/', $line, $matches) !== 1) {
+            return null;
+        }
+
+        return $matches[1];
     }
 
     /**

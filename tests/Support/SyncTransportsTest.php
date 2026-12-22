@@ -131,6 +131,73 @@ describe('RcloneSyncTransport', function () {
         Process::assertNothingRan();
     });
 
+    it('extracts the copied file from rclone output lines', function () {
+        expect(RcloneSyncTransport::copiedFile('2026/12/22 10:00:00 INFO  : a.jpg: Copied (new)'))
+            ->toBe('a.jpg')
+            ->and(RcloneSyncTransport::copiedFile('2026/12/22 10:00:01 INFO  : sub/dir/b.jpg: Copied (replaced existing)'))
+            ->toBe('sub/dir/b.jpg')
+            ->and(RcloneSyncTransport::copiedFile('Transferred: 1 / 2, 50%'))
+            ->toBeNull()
+            ->and(RcloneSyncTransport::copiedFile('2026/12/22 10:00:02 ERROR : a.jpg: Failed to copy'))
+            ->toBeNull();
+    });
+
+    it('reports files in the order rclone copies them', function () {
+        Process::fake(['*' => Process::result(
+            errorOutput: "2026/12/22 10:00:00 INFO  : b.jpg: Copied (new)\n"
+                ."2026/12/22 10:00:01 INFO  : a.jpg: Copied (new)\n"
+        )]);
+        config()->set('filesystems.disks.space', [
+            'driver' => 's3',
+            'key' => 'k',
+            'secret' => 's',
+            'bucket' => 'media',
+        ]);
+
+        $progress = [];
+
+        (new RcloneSyncTransport)->transfer(
+            'local',
+            'images',
+            'space',
+            'images',
+            ['a.jpg', 'b.jpg'],
+            function (string $file) use (&$progress): void {
+                $progress[] = $file;
+            }
+        );
+
+        expect($progress)->toBe(['b.jpg', 'a.jpg']);
+    });
+
+    it('still reports files rclone never announced, once each', function () {
+        Process::fake(['*' => Process::result(
+            errorOutput: "2026/12/22 10:00:00 INFO  : b.jpg: Copied (new)\n"
+                ."2026/12/22 10:00:01 INFO  : b.jpg: Copied (new)\n"
+        )]);
+        config()->set('filesystems.disks.space', [
+            'driver' => 's3',
+            'key' => 'k',
+            'secret' => 's',
+            'bucket' => 'media',
+        ]);
+
+        $progress = [];
+
+        (new RcloneSyncTransport)->transfer(
+            'local',
+            'images',
+            'space',
+            'images',
+            ['a.jpg', 'b.jpg', 'c.jpg'],
+            function (string $file) use (&$progress): void {
+                $progress[] = $file;
+            }
+        );
+
+        expect($progress)->toBe(['b.jpg', 'a.jpg', 'c.jpg']);
+    });
+
     it('invokes the after-file callback once per file', function () {
         Process::fake();
         config()->set('filesystems.disks.space', [
