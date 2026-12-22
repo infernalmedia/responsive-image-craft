@@ -2,14 +2,23 @@
 
 namespace Infernalmedia\ResponsiveImageCraft;
 
+use Infernalmedia\ResponsiveImageCraft\Commands\CleanResponsiveImages;
+use Infernalmedia\ResponsiveImageCraft\Commands\DeleteSourceImage;
 use Infernalmedia\ResponsiveImageCraft\Commands\GenerateResponsiveImages;
+use Infernalmedia\ResponsiveImageCraft\Commands\InteractiveMenu;
+use Infernalmedia\ResponsiveImageCraft\Commands\SyncResponsiveImages;
+use Infernalmedia\ResponsiveImageCraft\Support\DimensionsManifest;
+use Infernalmedia\ResponsiveImageCraft\Support\LegacyConfig;
+use Infernalmedia\ResponsiveImageCraft\Support\PackageConfig;
 use Infernalmedia\ResponsiveImageCraft\View\Components\ResponsiveImg;
+use Override;
 use Spatie\LaravelPackageTools\Commands\InstallCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
-class ResponsiveImageCraftServiceProvider extends PackageServiceProvider
+final class ResponsiveImageCraftServiceProvider extends PackageServiceProvider
 {
+    #[Override]
     public function configurePackage(Package $package): void
     {
         /*
@@ -20,19 +29,37 @@ class ResponsiveImageCraftServiceProvider extends PackageServiceProvider
         $package
             ->name('responsive-image-craft')
             ->hasConfigFile()
+            ->hasTranslations()
             ->hasViews()
             ->hasViewComponent('infernal', ResponsiveImg::class)
-            ->hasCommand(GenerateResponsiveImages::class)
+            ->hasCommands([
+                GenerateResponsiveImages::class,
+                CleanResponsiveImages::class,
+                SyncResponsiveImages::class,
+                DeleteSourceImage::class,
+                InteractiveMenu::class,
+            ])
             ->hasInstallCommand(function (InstallCommand $command) {
                 $command
                     ->publishConfigFile()
                     ->endWith(function (InstallCommand $command) {
-                        $command->info(
-                            "After setting scss directory in 'config/responsive-image-craft.php'
-                            run php artisan vendor:publish --tag=responsive-image-craft-scss"
-                        );
+                        $command->info(__(
+                            'responsive-image-craft::messages.install.after_publish',
+                            [],
+                            PackageConfig::locale()
+                        ));
                     });
             });
+    }
+
+    public function packageRegistered(): void
+    {
+        LegacyConfig::apply();
+
+        $this->app->singleton(
+            DimensionsManifest::class,
+            fn () => DimensionsManifest::load(PackageConfig::dimensionsManifest())
+        );
     }
 
     public function packageBooted(): void
